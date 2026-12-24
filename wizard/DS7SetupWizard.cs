@@ -75,7 +75,6 @@ namespace DS7SetupWizard
         private readonly TextBlock _lblPingMsg;
 
         // Step 3 (Install, Health Check & Selective Factory Reset — v2.0)
-        private readonly CheckBox _chkBackup;
         private readonly CheckBox _chkMod03;
         private readonly CheckBox _chkMod05;
         private readonly CheckBox _chkMod06;
@@ -152,7 +151,6 @@ namespace DS7SetupWizard
             _btnPing = (Button)_win.FindName("BtnPing");
             _lblPingMsg = (TextBlock)_win.FindName("LblPingMsg");
 
-            _chkBackup = (CheckBox)_win.FindName("ChkBackup");
             _chkMod03 = (CheckBox)_win.FindName("ChkMod03");
             _chkMod05 = (CheckBox)_win.FindName("ChkMod05");
             _chkMod06 = (CheckBox)_win.FindName("ChkMod06");
@@ -659,74 +657,82 @@ namespace DS7SetupWizard
             return false;
         }
 
+        // Tries the IP in the box, then scans 192.168.4.2-15. The first NAC that accepts an SSH login is written to the box.
+        // Returns "TEMIZ" (clean) / "MODLU" (modded), as nac/yedek.sh prints them; null without a connection.
+        private async Task<string> ConnectNacAsync()
+        {
+            string preferred = _txtIp.Text.Trim();
+            List<string> hits = await Task.Run(() =>
+            {
+                var localIps = GetLocalIpv4s();
+                var candidates = new List<string>();
+                if (!string.IsNullOrEmpty(preferred)) candidates.Add(preferred);
+                for (int i = 2; i <= 15; i++)
+                {
+                    string ip = "192.168.4." + i;
+                    if (!candidates.Contains(ip)) candidates.Add(ip);
+                }
+                candidates.RemoveAll(c => localIps.Contains(c));
+
+                // Parallel TCP port 22 (SSH banner) scan (~1 s)
+                var tasks = new List<Task<string>>();
+                foreach (var c in candidates)
+                {
+                    string target = c;
+                    tasks.Add(Task.Run(() => ProbeSshBanner(target, 1100) ? target : null));
+                }
+                Task.WaitAll(tasks.ToArray());
+                var found = new List<string>();
+                foreach (var t in tasks) if (!string.IsNullOrEmpty(t.Result)) found.Add(t.Result);
+                return found;
+            });
+
+            string script = File.ReadAllText(Path.Combine(_pkgRoot, @"nac\yedek.sh"));
+            string tmp = Path.GetTempFileName();
+            try
+            {
+                foreach (string ip in hits)
+                {
+                    Log("Trying SSH login: root@" + ip);
+                    if (await RunSshPipeToFileAsync(ip, script, tmp, "sh -s durum") != 0) continue;
+                    string state = File.ReadAllText(tmp).Trim();
+                    if (state != "TEMIZ" && state != "MODLU") continue;
+                    _txtIp.Text = ip;
+                    Log("[OK] Logged in to NAC over SSH: " + ip + " (" + state + ")");
+                    return state;
+                }
+            }
+            finally
+            {
+                try { File.Delete(tmp); } catch { }
+            }
+            return null;
+        }
+
         private async Task TestPingAsync()
         {
             if (_isBusy) return;
             string preferred = _txtIp.Text.Trim();
-            SetBusy(true, "Scanning OPEN-MY-NAC network for vehicle (192.168.4.2–15)...");
-            _lblPingMsg.Text = "Auto-discovering vehicle (SSH / 192.168.4.2–15)...";
+            SetBusy(true, "Auto-scanning OPEN-MY-NAC network (192.168.4.2–15)...");
+            _lblPingMsg.Text = "Finding the vehicle and verifying SSH login (192.168.4.2–15)...";
             _lblPingMsg.Foreground = new SolidColorBrush(Color.FromRgb(158, 118, 54));
             try
             {
-                string foundIp = await Task.Run(() =>
+                if (await ConnectNacAsync() != null)
                 {
-                    var localIps = GetLocalIpv4s();
-                    var candidates = new List<string>();
-                    if (!string.IsNullOrEmpty(preferred) && !localIps.Contains(preferred))
-                        candidates.Add(preferred);
-                    for (int i = 2; i <= 15; i++)
-                    {
-                        string ip = "192.168.4." + i;
-                        if (!localIps.Contains(ip) && !candidates.Contains(ip))
-                            candidates.Add(ip);
-                    }
-
-                    // 1) Parallel TCP Port 22 (SSH banner) scan (~1s)
-                    var tasks = new List<Task<string>>();
-                    foreach (var c in candidates)
-                    {
-                        string target = c;
-                        tasks.Add(Task.Run(() => ProbeSshBanner(target, 1100) ? target : null));
-                    }
-                    Task.WaitAll(tasks.ToArray());
-                    foreach (var t in tasks)
-                    {
-                        if (!string.IsNullOrEmpty(t.Result)) return t.Result;
-                    }
-
-                    // 2) Fallback: ICMP ping check for manually entered IP
-                    if (!string.IsNullOrEmpty(preferred))
-                    {
-                        try
-                        {
-                            using (var p = new Ping())
-                            {
-                                var r = p.Send(preferred, 1500);
-                                if (r != null && r.Status == IPStatus.Success) return preferred;
-                            }
-                        }
-                        catch { }
-                    }
-                    return null;
-                });
-
-                if (!string.IsNullOrEmpty(foundIp))
-                {
-                    _txtIp.Text = foundIp;
-                    bool changed = !string.Equals(foundIp, preferred, StringComparison.OrdinalIgnoreCase);
-                    _lblPingMsg.Text = changed
-                        ? "✓ Vehicle auto-discovered at a different IP: " + foundIp + " (field updated). Click 'Next' to proceed to installation."
-                        : "✓ Connection successful! Vehicle verified (" + foundIp + "). Click 'Next' to proceed to installation.";
+                    string ip = _txtIp.Text;
+                    _lblPingMsg.Text = ip != preferred
+                        ? "✓ Vehicle found at a different IP: " + ip + " (box updated, SSH login verified). Click 'Next'."
+                        : "✓ Logged in to the vehicle over SSH (" + ip + "). Click 'Next' to continue.";
                     _lblPingMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
-                    SetStatus("Vehicle auto-discovered: " + foundIp);
-                    Log("NAC auto-verified: " + foundIp);
+                    SetStatus("Vehicle connection verified: " + ip);
                     UnlockStep(3);
                 }
                 else
                 {
-                    _lblPingMsg.Text = "Vehicle not found (scanned 192.168.4.2–15). Make sure this PC is connected to the 'OPEN-MY-NAC' Wi-Fi network and the ESP32 LED is solid green.";
+                    _lblPingMsg.Text = "Could not log in over SSH (tried 192.168.4.2–15). Make sure you are on the 'OPEN-MY-NAC' Wi-Fi network and the ESP32 LED is solid green.";
                     _lblPingMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
-                    SetStatus("Vehicle connection not found.");
+                    SetStatus("Vehicle not found.");
                 }
             }
             finally
@@ -789,108 +795,89 @@ namespace DS7SetupWizard
         private async Task FullMultimediaBackupAsync()
         {
             if (_isBusy) return;
-            string ip = _txtIp.Text.Trim();
             if (MessageBox.Show(
-                "Multimedia system files, QML UI files, /etc configuration, and TUR radio logos will be backed up from the vehicle (" + ip + ") in 100% read-only mode.\n\n" +
-                "• No files on the vehicle are modified.\n" +
-                "• No personal data (contacts, GPS, passwords) is collected.\n" +
-                "• Duration: ~30–45 sec | Output: DS7-Multimedia-Backup.zip on Desktop\n\n" +
-                "Start backup?",
-                "Full Multimedia Backup", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                "The vehicle's multimedia system files will be backed up in read-only mode.\n\n" +
+                "• No system files are changed on the vehicle.\n" +
+                "• Personal data (contacts, GPS, passwords) is NEVER collected.\n" +
+                "• Duration: about 1–2 minutes | Output: DS7-Backup-....tar.gz on your Desktop\n\n" +
+                "Start now?",
+                "Multimedia Backup", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
-            SetBusy(true, "Creating multimedia backup (" + ip + ")...");
+            SetBusy(true, "Connecting to vehicle...");
             if (!_logOpen) ToggleLog();
-
-            string workDir = Path.Combine(Path.GetTempPath(), "ds7_backup_" + Guid.NewGuid().ToString("N").Substring(0, 8));
-            string outDir = Path.Combine(workDir, "DS7-Multimedia-Backup");
-            string critDir = Path.Combine(outDir, "02_critical_files");
-            Directory.CreateDirectory(critDir);
-
             try
             {
-                Log("[1/5] Collecting system status and MD5/SHA-256 hashes...");
-                string sh1 =
-                    "echo '=== OS-RELEASE ==='; cat /etc/os-release 2>/dev/null || true; " +
-                    "echo '=== MOUNTS ==='; mount 2>/dev/null || true; " +
-                    "echo '=== DF ==='; df -h / /opt /Data/mnt-wt /mnt/mmc_ovip 2>/dev/null || true; " +
-                    "echo '=== MD5SUM ==='; " +
-                    "for f in /usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0 /usr/bin/conn_DigitalIPodOut " +
-                    "/usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0 /usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0 " +
-                    "/usr/lib/cinemo/libNmeCarPlay.so " +
-                    "/mnt/mmc_ovip/media/datastore/ui/HMIApplications/Audio/qml/AudioHMILib/AUDIO_0008SkinLogic.qml " +
-                    "/mnt/mmc_ovip/media/datastore/ui/HMIApplications/UIFramework/UIFwkApplications/HMIInternalApplication/qml/StandByPanel/HMI_StandByPanel_DS.qml; " +
-                    "do [ -f \"$f\" ] && md5sum \"$f\" || echo \"MISSING: $f\"; done; " +
-                    "echo '=== SHA256SUM ==='; " +
-                    "for f in /usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0 /usr/bin/conn_DigitalIPodOut " +
-                    "/usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0 /usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0; " +
-                    "do [ -f \"$f\" ] && /usr/bin/sha256sum \"$f\" || echo \"MISSING: $f\"; done\n";
-
-                if (await RunSshPipeToFileAsync(ip, sh1, Path.Combine(outDir, "01_system_status_and_hashes.txt")) != 0)
-                {
-                    SetStatus("Could not connect to vehicle (" + ip + "). Check your OPEN-MY-NAC Wi-Fi connection.");
-                    MessageBox.Show("Could not connect to vehicle (" + ip + ").\nConnect to the OPEN-MY-NAC Wi-Fi network first and verify the vehicle in Step 3.", "Connection Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    return;
-                }
-
-                SetStatus("Multimedia backup (2/5) — Copying critical files...");
-                Log("[2/5] Copying 6 critical system files...");
-                string scpArgs = string.Format(
-                    "{0} root@{1}:/usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0 " +
-                    "root@{1}:/usr/bin/conn_DigitalIPodOut " +
-                    "root@{1}:/usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0 " +
-                    "root@{1}:/usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0 " +
-                    "root@{1}:/mnt/mmc_ovip/media/datastore/ui/HMIApplications/Audio/qml/AudioHMILib/AUDIO_0008SkinLogic.qml " +
-                    "root@{1}:/mnt/mmc_ovip/media/datastore/ui/HMIApplications/UIFramework/UIFwkApplications/HMIInternalApplication/qml/StandByPanel/HMI_StandByPanel_DS.qml " +
-                    "\"{2}\"", SshOpts(), ip, critDir);
-                await RunCmdAsync("scp", scpArgs, _pkgRoot);
-
-                SetStatus("Multimedia backup (3/5) — Downloading QML UI and TUR radio logos...");
-                Log("[3/5] Downloading all UI QML/JS/INI files and TUR radio logos (~2 MB)...");
-                string sh3 =
-                    "{ find /mnt/mmc_ovip/media/datastore/ui -type f \\( -name '*.qml' -o -name '*.js' -o -name '*.ini' -o -name '*.json' \\) 2>/dev/null; " +
-                    "find /mnt/mmc_ovip/media/datastore/radio/stationLogos/PI_Code_List.csv /mnt/mmc_ovip/media/datastore/radio/stationLogos/TUR -type f 2>/dev/null; } | tar -czf - -T - 2>/dev/null\n";
-                await RunSshPipeToFileAsync(ip, sh3, Path.Combine(outDir, "03_mmc_qml_and_radio_tur.tar.gz"));
-
-                SetStatus("Multimedia backup (4/5) — Downloading /etc and critical libraries (~25 sec)...");
-                Log("[4/5] Downloading /etc and critical libraries (~13 MB, 20–30 sec)...");
-                string sh4 =
-                    "{ find /etc -type f ! -name 'shadow*' ! -name 'wpa_supplicant*' 2>/dev/null; " +
-                    "find /usr/share/ovip /usr/lib/ovip/Conn /usr/lib/ovip/Audio /usr/lib/ovip/Radio /usr/lib/ovip/Media /usr/lib/ovip/Vehicle /usr/lib/ovip/AAuto /usr/lib/ovip/Android -type f 2>/dev/null; " +
-                    "for f in /usr/lib/cinemo/libNmeCarPlay.so /usr/bin/conn_DigitalIPodOut /usr/bin/conn_AndroidAutoProjection.out /usr/bin/ExportController /usr/bin/ExportProtocol /usr/lib/libiap.so; do [ -f \"$f\" ] && echo \"$f\"; done; " +
-                    "} | tar -czf - -T - 2>/dev/null || true\n";
-                await RunSshPipeToFileAsync(ip, sh4, Path.Combine(outDir, "04_etc_and_critical_libs.tar.gz"));
-
-                SetStatus("Multimedia backup (5/5) — Collecting file tree and building ZIP...");
-                Log("[5/5] Collecting file tree and saving ZIP to Desktop...");
-                string sh5 = "find /bin /etc /lib /sbin /usr -maxdepth 4 2>/dev/null | sort\n";
-                await RunSshPipeToFileAsync(ip, sh5, Path.Combine(outDir, "05_rootfs_file_list.txt"));
-
-                string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-                string outZip = Path.Combine(desktop, "DS7-Multimedia-Backup.zip");
-                if (File.Exists(outZip)) File.Delete(outZip);
-                await Task.Run(() => ZipFile.CreateFromDirectory(outDir, outZip, CompressionLevel.Optimal, true));
-
-                double mb = new FileInfo(outZip).Length / (1024.0 * 1024.0);
-                Log(string.Format("[DONE] Backup saved to Desktop: {0} ({1:0.00} MB)", outZip, mb));
-                SetStatus(string.Format("Multimedia backup ready: DS7-Multimedia-Backup.zip ({0:0.0} MB)", mb));
-                try { Process.Start("explorer.exe", "/select,\"" + outZip + "\""); } catch { }
-                MessageBox.Show(
-                    string.Format("Multimedia backup completed successfully!\n\nFile: {0}\nSize: {1:0.00} MB", outZip, mb),
-                    "Backup Complete", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-            catch (Exception ex)
-            {
-                Log("[ERROR] Backup error: " + ex.Message);
-                SetStatus("An error occurred during multimedia backup.");
+                string state = await ConnectNacAsync();
+                if (state == null) { ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection."); return; }
+                SetStatus("Taking backup (" + _txtIp.Text + ")...");
+                string f = await BackupAsync(state == "TEMIZ" ? "CLEAN" : "MODDED");
+                if (f == null) { ShowInstallError("Backup failed. See the Technical Log."); return; }
+                _lblInstallMsg.Text = "✓ Backup saved to Desktop: " + Path.GetFileName(f);
+                _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
+                SetStatus("Backup ready: " + Path.GetFileName(f));
+                try { Process.Start("explorer.exe", "/select,\"" + f + "\""); } catch { }
             }
             finally
             {
-                try { if (Directory.Exists(workDir)) Directory.Delete(workDir, true); } catch { }
                 SetBusy(false, _lblStatus.Text);
             }
         }
 
-        private Task<int> RunSshPipeToFileAsync(string ip, string script, string outFile)
+        private void ShowInstallError(string msg)
+        {
+            _lblInstallMsg.Text = msg;
+            _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+            SetStatus(msg);
+            if (!_logOpen) ToggleLog();
+        }
+
+        // Saves the backup to the Desktop and verifies the archive to its end. Returns the path, or null on failure.
+        private async Task<string> BackupAsync(string label)
+        {
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string final = Path.Combine(desktop, "DS7-Backup-" + label + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".tar.gz");
+            string part = final + ".part";
+            string script = File.ReadAllText(Path.Combine(_pkgRoot, @"nac\yedek.sh"));
+            Log("Taking backup: " + Path.GetFileName(final));
+            try
+            {
+                int rc = await RunSshPipeToFileAsync(_txtIp.Text.Trim(), script, part, "sh -s");
+                if (rc != 0) { Log("[ERROR] Backup did not finish (code " + rc + ")."); return null; }
+                await Task.Run(() =>
+                {
+                    // .NET accepts a truncated gzip silently: compare the unpacked size with the one in the last 4 bytes
+                    using (var fs = File.OpenRead(part))
+                    {
+                        var tail = new byte[4];
+                        fs.Seek(-4, SeekOrigin.End);
+                        fs.Read(tail, 0, 4);
+                        fs.Position = 0;
+                        uint total = 0;
+                        var buf = new byte[1 << 20];
+                        using (var gz = new GZipStream(fs, CompressionMode.Decompress))
+                        {
+                            int n;
+                            while ((n = gz.Read(buf, 0, buf.Length)) > 0) total = unchecked(total + (uint)n);
+                        }
+                        if (total != BitConverter.ToUInt32(tail, 0)) throw new InvalidDataException("archive is truncated");
+                    }
+                });
+                File.Move(part, final);
+                Log(string.Format("[DONE] {0} ({1:0.0} MB)", final, new FileInfo(final).Length / 1048576.0));
+                return final;
+            }
+            catch (Exception ex)
+            {
+                Log("[ERROR] Backup is corrupt or could not be written: " + ex.Message);
+                return null;
+            }
+            finally
+            {
+                try { File.Delete(part); } catch { }
+            }
+        }
+
+        private Task<int> RunSshPipeToFileAsync(string ip, string script, string outFile, string remoteCmd)
         {
             return Task.Run(() =>
             {
@@ -899,7 +886,7 @@ namespace DS7SetupWizard
                     var psi = new ProcessStartInfo
                     {
                         FileName = "ssh",
-                        Arguments = string.Format("{0} root@{1} \"sh -s\"", SshOpts(), ip),
+                        Arguments = string.Format("{0} -o BatchMode=yes -o ServerAliveInterval=5 root@{1} \"{2}\"", SshOpts(), ip, remoteCmd),
                         WorkingDirectory = _pkgRoot,
                         UseShellExecute = false,
                         RedirectStandardInput = true,
@@ -976,15 +963,13 @@ namespace DS7SetupWizard
                 return;
             }
 
-            string ip = _txtIp.Text.Trim();
-            bool doBackup = _chkBackup.IsChecked == true;
             string onlyArg = string.Join(",", codes);
             string phoneArg = _chkAA.IsChecked == true ? "--phone=both" : "--phone=iphone";
 
             var q = MessageBox.Show(
-                "The following selected modules will be installed on your vehicle (" + ip + "):\n\n" +
+                "The following selected modules will be installed on your vehicle:\n\n" +
                 string.Join("\n", GetSelectedModNames()) + "\n\n" +
-                (doBackup ? "Original factory files will be backed up automatically before installation.\n" : "") +
+                "A backup is saved to your Desktop before and after installation (mandatory, about 2–4 minutes in total).\n" +
                 "Proceed with installation?", "Confirm Installation (v2.0)", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (q != MessageBoxResult.Yes) return;
 
@@ -993,27 +978,24 @@ namespace DS7SetupWizard
 
             try
             {
-                if (doBackup)
+                _lblInstallMsg.Text = "1/5 — Connecting (finding the IP, verifying SSH login)...";
+                string state = await ConnectNacAsync();
+                if (state == null)
                 {
-                    _lblInstallMsg.Text = "1/3 — Backing up original factory files...";
-                    string bdir = Path.Combine(_pkgRoot, "ds7-nac-backup");
-                    Directory.CreateDirectory(bdir);
-                    string bArgs = string.Format(
-                        "{0} root@{1}:/usr/bin/ExportController root@{1}:/usr/bin/ExportProtocol " +
-                        "root@{1}:/usr/lib/libiap.so root@{1}:/usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0 " +
-                        "root@{1}:/usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0 " +
-                        "root@{1}:/usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0 root@{1}:/usr/bin/conn_DigitalIPodOut \"{2}\"",
-                        SshOpts(), ip, bdir);
-                    if (await RunCmdAsync("scp", bArgs, _pkgRoot) != 0)
-                    {
-                        _lblInstallMsg.Text = "Could not connect to vehicle (" + ip + "). Check your OPEN-MY-NAC Wi-Fi connection.";
-                        _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
-                        if (!_logOpen) ToggleLog();
-                        return;
-                    }
+                    ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Nothing was changed on the vehicle.");
+                    return;
+                }
+                string ip = _txtIp.Text.Trim();
+
+                _lblInstallMsg.Text = "2/5 — Taking the pre-install backup (1–2 minutes)...";
+                string once = await BackupAsync(state == "TEMIZ" ? "1-CLEAN" : "1-ALREADY-MODDED");
+                if (once == null)
+                {
+                    ShowInstallError("The pre-install backup failed, so installation was not started. Nothing was changed on the vehicle.");
+                    return;
                 }
 
-                _lblInstallMsg.Text = "2/3 — Uploading package files to vehicle...";
+                _lblInstallMsg.Text = "3/5 — Uploading package files to vehicle...";
                 if (await RunCmdAsync("ssh", string.Format("{0} root@{1} \"rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2\"", SshOpts(), ip), _pkgRoot) != 0 ||
                     await RunCmdAsync("scp", string.Format("{0} -r nac root@{1}:/tmp/ds7v2/", SshOpts(), ip), _pkgRoot) != 0)
                 {
@@ -1023,11 +1005,13 @@ namespace DS7SetupWizard
                     return;
                 }
 
-                _lblInstallMsg.Text = "3/3 — Installing selected modules on vehicle (1–2 minutes)...";
+                _lblInstallMsg.Text = "4/5 — Installing selected modules on vehicle (1–2 minutes)...";
                 int rc = await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sh /tmp/ds7v2/nac/kur.sh {2} --only={3} --no-reboot\"", SshOpts(), ip, phoneArg, onlyArg), _pkgRoot);
                 if (rc == 0)
                 {
-                    _lblInstallMsg.Text = "Selected modules installed successfully! Click 'Reboot Vehicle' and unplug the ESP32 board once the screen restarts.";
+                    _lblInstallMsg.Text = "5/5 — Taking the post-install backup (1–2 minutes)...";
+                    bool postOk = await BackupAsync("2-MODDED") != null;
+                    _lblInstallMsg.Text = (postOk ? "Both backups are on your Desktop. " : "WARNING: the post-install backup failed, retry with 'Backup Multimedia'. ") + "Selected modules installed successfully! Click 'Reboot Vehicle' and unplug the ESP32 board once the screen restarts.";
                     _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
                     _btnReboot.Visibility = Visibility.Visible;
                     SetStatus("Installation completed successfully.");
@@ -1315,7 +1299,7 @@ namespace DS7SetupWizard
         </StackPanel>
         <StackPanel Grid.Column='1' Orientation='Horizontal' VerticalAlignment='Center'>
           <Button x:Name='BtnHealthTop' Content='Health Check' Style='{StaticResource OutlineBtn}' Padding='11,7' FontSize='11.8' Foreground='#15803D' BorderBrush='#BBF7D0' Margin='0,0,6,0'/>
-          <Button x:Name='BtnBackupTop' Content='Backup Multimedia' Style='{StaticResource OutlineBtn}' Padding='11,7' FontSize='11.8' Margin='0,0,6,0' ToolTip='Saves a read-only ZIP backup of vehicle multimedia system/QML files to your Desktop'/>
+          <Button x:Name='BtnBackupTop' Content='Backup Multimedia' Style='{StaticResource OutlineBtn}' Padding='11,7' FontSize='11.8' Margin='0,0,6,0' ToolTip='Saves a read-only backup of vehicle multimedia system/QML files to your Desktop'/>
           <Button x:Name='BtnPdf' Content='Guide' Style='{StaticResource OutlineBtn}' Padding='11,7' FontSize='11.8' Margin='0,0,6,0'/>
           <Button x:Name='BtnUninstallTop' Content='Factory Reset' Style='{StaticResource OutlineBtn}' Padding='11,7' FontSize='11.8' Foreground='#B91C1C' BorderBrush='#F1C5C5'/>
         </StackPanel>
@@ -1576,7 +1560,7 @@ namespace DS7SetupWizard
               </StackPanel>
             </Border>
 
-            <CheckBox x:Name='ChkBackup' IsChecked='True' Content='Automatically back up original factory files before installing (recommended)' FontSize='12.2' Foreground='#374151' Margin='2,0,0,12'/>
+            <TextBlock Text='🔒 Mandatory backup: a clean copy before and a modded copy after installation are saved to your Desktop. Without the clean backup, installation does not start.' TextWrapping='Wrap' FontSize='12.2' Foreground='#374151' Margin='2,0,0,12'/>
 
             <StackPanel Orientation='Horizontal' Margin='0,0,0,12'>
               <Button x:Name='BtnInstall' Content='Install Selected Modules' Style='{StaticResource PrimaryBtn}' Padding='22,11' FontSize='13'/>

@@ -9,6 +9,7 @@ Full feature parity with the Windows Setup Wizard (DS7-Setup-Wizard.exe):
   4) Selective Install, One-Click Health Check, Selective/Full Factory Reset & Reboot
 """
 import glob
+import gzip
 import json
 import os
 import queue
@@ -21,7 +22,7 @@ import threading
 import time
 import urllib.parse
 import webbrowser
-import zipfile
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -40,6 +41,7 @@ JOB = {
     "logs": [],
     "last_ok": None,
     "last_action": "",
+    "ip": "",          # last NAC reached over SSH; the page updates its IP box from this
 }
 
 
@@ -114,7 +116,7 @@ def _probe_ssh_banner(ip: str, timeout: float = 1.1) -> bool:
         return False
 
 
-def probe_nac_ip(preferred: str = ""):
+def scan_nac_ips(preferred: str = "") -> list:
     candidates = []
     if preferred:
         candidates.append(preferred.strip())
@@ -146,10 +148,7 @@ def probe_nac_ip(preferred: str = ""):
     for t in threads:
         t.join(timeout=1.5)
 
-    for ip in candidates:
-        if hits.get(ip):
-            return ip
-    return None
+    return [ip for ip in candidates if hits.get(ip)]
 
 
 def push_nac_folder(ip: str) -> bool:
@@ -251,100 +250,79 @@ def do_flash_esp(port: str) -> bool:
     return False
 
 
-def do_full_backup(ip: str) -> bool:
-    set_job(status=f"Backing up multimedia system ({ip})...")
-    work = Path(tempfile.mkdtemp(prefix="ds7_backup_"))
-    out_dir = work / "DS7-Multimedia-Backup"
-    crit_dir = out_dir / "02_critical_files"
-    crit_dir.mkdir(parents=True, exist_ok=True)
+def ssh_to_file(ip: str, dst: Path, remote: str) -> int:
+    """Runs nac/yedek.sh on the vehicle and writes its output to dst."""
+    with open(PKG_ROOT / "nac" / "yedek.sh", "rb") as script, open(dst, "wb") as out:
+        p = subprocess.run(
+            ["ssh", *SSH_OPTS, "-o", "BatchMode=yes", "-o", "ServerAliveInterval=5", f"root@{ip}", remote],
+            stdin=script, stdout=out, stderr=subprocess.PIPE,
+        )
+    for ln in p.stderr.decode("utf-8", errors="replace").splitlines():
+        if ln.strip():
+            append_log(ln)
+    return p.returncode
+
+
+def connect_nac(preferred: str):
+    """Given IP first, then 192.168.4.2-15. First NAC that accepts an SSH login: (ip, "TEMIZ" clean | "MODLU" modded), else None."""
+    tmp = Path(tempfile.mkdtemp(prefix="ds7_connect_")) / "durum"
     try:
-        def ssh_to_file(script: str, dst: Path) -> int:
-            with open(dst, "wb") as f:
-                p = subprocess.run(
-                    ["ssh", *SSH_OPTS, f"root@{ip}", "sh -s"],
-                    input=script.encode("utf-8"),
-                    stdout=f,
-                    stderr=subprocess.PIPE,
-                )
-            if p.stderr:
-                for ln in p.stderr.decode("utf-8", errors="replace").splitlines():
-                    if ln.strip():
-                        append_log(ln)
-            return p.returncode
-
-        append_log("[1/5] Collecting system status and MD5/SHA-256 checksums...")
-        sh1 = (
-            "echo '=== OS-RELEASE ==='; cat /etc/os-release 2>/dev/null || true; "
-            "echo '=== MOUNTS ==='; mount 2>/dev/null || true; "
-            "echo '=== DF ==='; df -h / /opt /Data/mnt-wt /mnt/mmc_ovip 2>/dev/null || true; "
-            "echo '=== MD5SUM ==='; "
-            "for f in /usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0 /usr/bin/conn_DigitalIPodOut "
-            "/usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0 /usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0 "
-            "/usr/lib/cinemo/libNmeCarPlay.so "
-            "/mnt/mmc_ovip/media/datastore/ui/HMIApplications/Audio/qml/AudioHMILib/AUDIO_0008SkinLogic.qml "
-            "/mnt/mmc_ovip/media/datastore/ui/HMIApplications/UIFramework/UIFwkApplications/HMIInternalApplication/qml/StandByPanel/HMI_StandByPanel_DS.qml; "
-            "do [ -f \"$f\" ] && md5sum \"$f\" || echo \"MISSING: $f\"; done; "
-            "echo '=== SHA256SUM ==='; "
-            "for f in /usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0 /usr/bin/conn_DigitalIPodOut "
-            "/usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0 /usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0; "
-            "do [ -f \"$f\" ] && /usr/bin/sha256sum \"$f\" || echo \"MISSING: $f\"; done\n"
-        )
-        if ssh_to_file(sh1, out_dir / "01_system_status_and_hashes.txt") != 0:
-            set_job(status=f"Could not connect to vehicle ({ip}). Check your OPEN-MY-NAC Wi-Fi connection.")
-            return False
-
-        set_job(status="Multimedia backup (2/5) — Copying 6 critical binaries & QML files...")
-        append_log("[2/5] Copying 6 critical files...")
-        crit_files = [
-            "/usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0",
-            "/usr/bin/conn_DigitalIPodOut",
-            "/usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0",
-            "/usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0",
-            "/mnt/mmc_ovip/media/datastore/ui/HMIApplications/Audio/qml/AudioHMILib/AUDIO_0008SkinLogic.qml",
-            "/mnt/mmc_ovip/media/datastore/ui/HMIApplications/UIFramework/UIFwkApplications/HMIInternalApplication/qml/StandByPanel/HMI_StandByPanel_DS.qml",
-        ]
-        run_stream(["scp", *SSH_OPTS, *[f"root@{ip}:{f}" for f in crit_files], str(crit_dir)])
-
-        set_job(status="Multimedia backup (3/5) — Archiving QML UI files and TUR radio logos...")
-        append_log("[3/5] Archiving all UI QML/JS/INI files and TUR radio logos (~2 MB)...")
-        sh3 = (
-            "{ find /mnt/mmc_ovip/media/datastore/ui -type f \\( -name '*.qml' -o -name '*.js' -o -name '*.ini' -o -name '*.json' \\) 2>/dev/null; "
-            "find /mnt/mmc_ovip/media/datastore/radio/stationLogos/PI_Code_List.csv /mnt/mmc_ovip/media/datastore/radio/stationLogos/TUR -type f 2>/dev/null; } | tar -czf - -T - 2>/dev/null\n"
-        )
-        ssh_to_file(sh3, out_dir / "03_mmc_qml_and_radio_tur.tar.gz")
-
-        set_job(status="Multimedia backup (4/5) — Archiving /etc and critical libraries (~25s)...")
-        append_log("[4/5] Archiving /etc and critical libraries (~13 MB, 20–30s)...")
-        sh4 = (
-            "{ find /etc -type f ! -name 'shadow*' ! -name 'wpa_supplicant*' 2>/dev/null; "
-            "find /usr/share/ovip /usr/lib/ovip/Conn /usr/lib/ovip/Audio /usr/lib/ovip/Radio /usr/lib/ovip/Media /usr/lib/ovip/Vehicle /usr/lib/ovip/AAuto /usr/lib/ovip/Android -type f 2>/dev/null; "
-            "for f in /usr/lib/cinemo/libNmeCarPlay.so /usr/bin/conn_DigitalIPodOut /usr/bin/conn_AndroidAutoProjection.out /usr/bin/ExportController /usr/bin/ExportProtocol /usr/lib/libiap.so; do [ -f \"$f\" ] && echo \"$f\"; done; "
-            "} | tar -czf - -T - 2>/dev/null || true\n"
-        )
-        ssh_to_file(sh4, out_dir / "04_etc_and_critical_libs.tar.gz")
-
-        set_job(status="Multimedia backup (5/5) — Saving file tree and creating ZIP...")
-        append_log("[5/5] Collecting file tree listing and saving ZIP to Desktop...")
-        ssh_to_file("find /bin /etc /lib /sbin /usr -maxdepth 4 2>/dev/null | sort\n", out_dir / "05_rootfs_file_list.txt")
-
-        out_zip = Path.home() / "Desktop" / "DS7-Multimedia-Backup.zip"
-        if out_zip.exists():
-            out_zip.unlink()
-        with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-            for p in sorted(out_dir.rglob("*")):
-                if p.is_file():
-                    zf.write(p, f"DS7-Multimedia-Backup/{p.relative_to(out_dir).as_posix()}")
-
-        mb = out_zip.stat().st_size / (1024 * 1024)
-        append_log(f"[DONE] Backup saved to Desktop: {out_zip} ({mb:.2f} MB)")
-        set_job(status=f"Multimedia backup ready: DS7-Multimedia-Backup.zip on Desktop ({mb:.1f} MB)")
-        try:
-            subprocess.Popen(["open", "-R", str(out_zip)])
-        except Exception:
-            pass
-        return True
+        for ip in scan_nac_ips(preferred):
+            append_log(f"Trying SSH login: root@{ip}")
+            if ssh_to_file(ip, tmp, "sh -s durum") != 0:
+                continue
+            state = tmp.read_text(errors="replace").strip()
+            if state in ("TEMIZ", "MODLU"):
+                append_log(f"[OK] Logged in to NAC over SSH: {ip} ({state})")
+                with STATE_LOCK:
+                    JOB["ip"] = ip
+                return ip, state
+        return None
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        shutil.rmtree(tmp.parent, ignore_errors=True)
+
+
+def take_backup(ip: str, label: str):
+    """Saves the backup to the Desktop and verifies the archive to its end. Path, or None on failure."""
+    final = Path.home() / "Desktop" / f"DS7-Backup-{label}-{time.strftime('%Y%m%d-%H%M%S')}.tar.gz"
+    part = final.with_name(final.name + ".part")
+    append_log(f"Taking backup: {final.name}")
+    try:
+        rc = ssh_to_file(ip, part, "sh -s")
+        if rc != 0:
+            append_log(f"[ERROR] Backup did not finish (code {rc}).")
+            return None
+        with gzip.open(part) as gz:
+            while gz.read(1 << 20):
+                pass
+        part.rename(final)
+        append_log(f"[DONE] {final} ({final.stat().st_size / 1048576:.1f} MB)")
+        return final
+    except (OSError, EOFError, zlib.error) as exc:
+        append_log(f"[ERROR] Backup is corrupt or could not be written: {exc}")
+        return None
+    finally:
+        if part.exists():
+            part.unlink()
+
+
+def do_full_backup(ip: str) -> bool:
+    set_job(status="Connecting to vehicle...")
+    found = connect_nac(ip)
+    if not found:
+        set_job(status="Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection.")
+        return False
+    set_job(status=f"Taking backup ({found[0]}, 1–2 minutes)...")
+    f = take_backup(found[0], "CLEAN" if found[1] == "TEMIZ" else "MODDED")
+    if not f:
+        set_job(status="Backup failed (see the Technical Log).")
+        return False
+    set_job(status=f"Backup saved to Desktop: {f.name}")
+    try:
+        subprocess.Popen(["open", "-R", str(f)])
+    except OSError:
+        pass
+    return True
 
 
 def do_health(ip: str) -> bool:
@@ -362,34 +340,28 @@ def do_health(ip: str) -> bool:
     return False
 
 
-def do_install(ip: str, mods: list, backup: bool) -> bool:
+def do_install(ip: str, mods: list) -> bool:
     if not mods:
         set_job(status="Select at least one module to install.")
         return False
-    if backup:
-        set_job(status="1/3 — Backing up original factory files...")
-        bdir = PKG_ROOT / "ds7-nac-backup"
-        bdir.mkdir(exist_ok=True)
-        files = [
-            "/usr/bin/ExportController",
-            "/usr/bin/ExportProtocol",
-            "/usr/lib/libiap.so",
-            "/usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0",
-            "/usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0",
-            "/usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0",
-            "/usr/bin/conn_DigitalIPodOut",
-        ]
-        rc = run_stream(["scp", *SSH_OPTS, *[f"root@{ip}:{f}" for f in files], str(bdir)])
-        if rc != 0:
-            set_job(status=f"Could not connect to vehicle ({ip}) during backup.")
-            return False
+    set_job(status="1/5 — Connecting (finding the IP, verifying SSH login)...")
+    found = connect_nac(ip)
+    if not found:
+        set_job(status="Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Nothing was changed on the vehicle.")
+        return False
+    ip, state = found
 
-    set_job(status="2/3 — Uploading package files to vehicle...")
+    set_job(status="2/5 — Taking the pre-install backup (1–2 minutes)...")
+    if not take_backup(ip, "1-CLEAN" if state == "TEMIZ" else "1-ALREADY-MODDED"):
+        set_job(status="The pre-install backup failed, so installation was not started. Nothing was changed on the vehicle.")
+        return False
+
+    set_job(status="3/5 — Uploading package files to vehicle...")
     if not push_nac_folder(ip):
         set_job(status="File transfer failed.")
         return False
 
-    set_job(status="3/3 — Installing selected modules (1–2 minutes)...")
+    set_job(status="4/5 — Installing selected modules (1–2 minutes)...")
     only_arg = ",".join(mods)
     phone_arg = "--phone=both" if "aa" in mods else "--phone=iphone"
     rc = run_stream([
@@ -397,7 +369,10 @@ def do_install(ip: str, mods: list, backup: bool) -> bool:
         f"sh /tmp/ds7v2/nac/kur.sh {phone_arg} --only={only_arg} --no-reboot",
     ])
     if rc == 0:
-        set_job(status="Installation completed successfully! Click 'Reboot Vehicle' to apply.")
+        set_job(status="5/5 — Taking the post-install backup (1–2 minutes)...")
+        note = ("Both backups are on your Desktop. " if take_backup(ip, "2-MODDED")
+                else "WARNING: the post-install backup failed, retry with 'Backup Multimedia'. ")
+        set_job(status=note + "Installation completed successfully! Click 'Reboot Vehicle' to apply.")
         return True
     set_job(status="An error occurred during installation (see Technical Log).")
     return False
@@ -522,7 +497,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
   </div>
   <div class="top-actions">
     <button class="btn btn-green-o" style="padding:8px 13px;font-size:12.2px" onclick="runHealth()">Health Check</button>
-    <button class="btn btn-outline" style="padding:8px 13px;font-size:12.2px" onclick="runFullBackup()" title="Saves a read-only ZIP backup of the vehicle's multimedia system and QML files to your Desktop">Backup Multimedia</button>
+    <button class="btn btn-outline" style="padding:8px 13px;font-size:12.2px" onclick="runFullBackup()" title="Saves a read-only backup of the vehicle's multimedia system and QML files to your Desktop">Backup Multimedia</button>
     <button class="btn btn-outline" style="padding:8px 13px;font-size:12.2px" onclick="openLocal('GUIDE.md')">Guide</button>
     <button class="btn btn-red-o" style="padding:8px 13px;font-size:12.2px" onclick="runFullUninstall()">Factory Reset</button>
   </div>
@@ -647,7 +622,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="mod-hint-text" id="modHint">Hover over any module to see full details.</div>
     </div>
 
-    <label class="chk" style="margin-bottom:14px;font-weight:500"><input type="checkbox" id="chkBackup" checked><span>Automatically back up original factory files before installing (recommended)</span></label>
+    <p class="lead" style="margin-bottom:14px">🔒 <strong>Mandatory backup:</strong> a clean copy before and a modded copy after installation are saved to your Desktop. Without the clean backup, installation does not start.</p>
 
     <div class="row">
       <button class="btn btn-primary" onclick="runInstall()">Install Selected Modules</button>
@@ -814,13 +789,13 @@ async function flashEsp(){
 async function probeNac(){
   const ip = document.getElementById('txtIp').value.trim();
   const m = document.getElementById('pingMsg');
-  m.className='msg info'; m.textContent='Auto-scanning for vehicle (192.168.4.2–15)...';
+  m.className='msg info'; m.textContent='Finding the vehicle and verifying SSH login (192.168.4.2–15)...';
   const d = await api('/api/probe', {ip});
   if(d.ip){
     document.getElementById('txtIp').value = d.ip;
-    m.className='msg ok'; m.textContent='Connected! Vehicle found at '+d.ip+' — You can proceed to installation.';
+    m.className='msg ok'; m.textContent='Logged in over SSH at '+d.ip+' — You can proceed to installation.';
   } else {
-    m.className='msg err'; m.textContent='Vehicle not found. Make sure your Mac is connected to the OPEN-MY-NAC (openmynac) Wi-Fi network.';
+    m.className='msg err'; m.textContent='Could not log in over SSH. Make sure your Mac is connected to the OPEN-MY-NAC (openmynac) Wi-Fi network.';
   }
 }
 async function runHealth(){
@@ -829,7 +804,7 @@ async function runHealth(){
 }
 async function runFullBackup(){
   const ip = document.getElementById('txtIp').value.trim();
-  if(!confirm('This will create a 100% read-only backup of the vehicle ('+ip+') multimedia system and QML files as DS7-Multimedia-Backup.zip on your Desktop (~35s). Start now?')) return;
+  if(!confirm('This saves a read-only backup of the vehicle multimedia system files to your Desktop (about 1–2 minutes). Start now?')) return;
   toggleLog(true);
   await api('/api/backup-full', {ip});
 }
@@ -839,7 +814,7 @@ async function runInstall(){
   const ip = document.getElementById('txtIp').value.trim();
   if(!confirm('Install '+mods.length+' selected module(s) to the vehicle ('+ip+')?')) return;
   toggleLog(true);
-  await api('/api/install', {ip, mods, backup: document.getElementById('chkBackup').checked});
+  await api('/api/install', {ip, mods});
 }
 async function runUninstallSel(){
   const mods = getMods();
@@ -861,10 +836,12 @@ async function runReboot(){
   await api('/api/reboot', {ip});
 }
 
+let lastNacIp = '';
 async function poll(){
   try{
     const s = await api('/api/status');
     isBusyNow = !!s.busy;
+    if(s.ip && s.ip !== lastNacIp){ lastNacIp = s.ip; document.getElementById('txtIp').value = s.ip; }
     updatePortWatcher();
     document.getElementById('spin').classList.toggle('show', s.busy);
     document.getElementById('lblStatus').textContent = s.status;
@@ -948,8 +925,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self._json({"ok": False, "error": "File not found"})
         elif self.path == "/api/probe":
-            found = probe_nac_ip(data.get("ip", ""))
-            self._json({"ip": found})
+            found = connect_nac(data.get("ip", ""))
+            self._json({"ip": found[0] if found else None})
         elif self.path == "/api/flash":
             ok = start_bg("flash", lambda: do_flash_esp(data.get("port", "")))
             self._json({"started": ok})
@@ -960,7 +937,7 @@ class Handler(BaseHTTPRequestHandler):
             ok = start_bg("backup", lambda: do_full_backup(data.get("ip", "192.168.4.4")))
             self._json({"started": ok})
         elif self.path == "/api/install":
-            ok = start_bg("install", lambda: do_install(data.get("ip", "192.168.4.4"), data.get("mods", []), bool(data.get("backup", True))))
+            ok = start_bg("install", lambda: do_install(data.get("ip", "192.168.4.4"), data.get("mods", [])))
             self._json({"started": ok})
         elif self.path == "/api/uninstall":
             ok = start_bg("uninstall", lambda: do_uninstall(data.get("ip", "192.168.4.4"), data.get("mods", []), bool(data.get("full", False))))

@@ -72,7 +72,7 @@ In your DS 7: **Settings → System Settings → System Configuration → View**
 ### Selective Installation
 * Hover over any of the **10 modules** to read a live summary of what it does and which firmware versions it supports.
 * Use the quick presets (**iPhone Recommended**, **Include Android**, **Clear**) or toggle individual checkboxes.
-* Keep **Automatically back up factory files before installing** checked (default).
+* **Mandatory backups:** the wizard finds the car's IP, logs in over SSH and saves `DS7-Backup-1-CLEAN-….tar.gz` to your Desktop. If this backup fails, installation does not start. After installation it saves `DS7-Backup-2-MODDED-….tar.gz`. Keep both files.
 * Click **Install Selected Modules** (~1–2 minutes).
 * When complete, click **Reboot Vehicle**. Once the screen restarts, unplug the ESP32-S3 and connect your phone or wireless CarPlay dongle.
 
@@ -81,8 +81,8 @@ In your DS 7: **Settings → System Settings → System Configuration → View**
 
 ### One-Click Read-Only Full Multimedia Backup
 * Click **Backup Multimedia** in the top bar of either wizard (or run `mac_backup_multimedia.command` on macOS).
-* In ~35 seconds, it collects system/mount info, MD5/SHA-256 checksums, 6 critical binaries/QMLs, all UI QML/JS/INI files, radio logos, `/etc` (excluding `shadow*` and `wpa_supplicant*`), and core OVIP libraries into **`DS7-Multimedia-Backup.zip`** on your Desktop.
-* **100% read-only** — modifies nothing on the car and never extracts personal data.
+* In about 1–2 minutes it saves **`DS7-Backup-….tar.gz`** to your Desktop: system report, the libraries and programs the modules touch, UI QML/JS/INI files, factory radio logos, `/etc` and installed add-ons.
+* **100% read-only** — modifies nothing on the car and never extracts contacts, locations, passwords or keys.
 
 ### Selective Uninstall & 100% Factory Restore
 * **Remove specific modules:** Check only the modules you want to revert in Step 4 and click **Uninstall Selected**.

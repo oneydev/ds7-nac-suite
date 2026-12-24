@@ -70,7 +70,7 @@ Both wizards share the exact same 4-step workflow and smart hardware automation:
 4. **Selective Install, Health Check & Full Backup:**
    * Hover over any of the 10 modules to read its live description.
    * **Health Check:** 100% read-only system audit (`nac/durum.sh`).
-   * **Backup Multimedia:** 100% read-only full system/QML/`/etc` backup saved to your Desktop as `DS7-Multimedia-Backup.zip` (never collects personal data such as contacts, GPS history, or passwords).
+   * **Backup Multimedia:** 100% read-only full system/QML/`/etc` backup saved to your Desktop as `DS7-Backup-….tar.gz` (never collects contacts, GPS history, passwords or keys). **Taken automatically before and after every installation**; without the first backup, installation does not start.
    * **Selective Uninstall / 100% Factory Restore:** Revert individual modules or restore the entire head unit to factory state.
 
 | Step 1 — Firmware Check & 44.06.44.22 UIN License Tool | Step 4 — Selective Install, Live Hover Info & Backup |
@@ -118,6 +118,7 @@ ds7-nac-suite/
 ├── mac_wizard.command             # macOS 4-step visual wizard launcher
 ├── mac_install.command            # macOS CLI installer
 ├── mac_status.command             # macOS read-only health check
+├── START-HERE.md                 # Short guide from an untouched car
 ├── mac_backup_multimedia.command  # macOS read-only full multimedia backup
 ├── mac_uninstall.command          # macOS factory restore
 ├── wizard/

@@ -2,6 +2,16 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
+## [2.0.3] — 2026-12-25
+
+### Added
+- **Mandatory backups.** Both wizards and `mac_install.command` now find the car's IP, verify a real SSH login, save a **clean** backup, install, then save a **modded** backup to the Desktop. If the clean backup fails or is incomplete, installation does not start.
+- `START-HERE.md`: short guide from an untouched car to a finished install.
+
+### Changed
+- One shared read-only script (`nac/yedek.sh`) replaces three separate backup implementations. Backups are dated and never overwrite each other. Keys are now excluded as well.
+- Step 3 of the wizards accepts only a successful SSH login; a ping reply is no longer enough.
+
 ## [2.0.2] — 2026-12-25
 
 ### Removed

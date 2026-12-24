@@ -12,15 +12,16 @@ echo "Note: Shift to P, open the Radio screen, and connect to OPEN-MY-NAC Wi-Fi.
 echo ""
 
 NAC_IP=""
-for ip in 192.168.4.4 192.168.4.3 192.168.4.2 192.168.4.5 192.168.4.6 192.168.4.7 192.168.4.8 192.168.4.9 192.168.4.10; do
-    if ssh $SSH_OPTS root@"$ip" "echo ok" >/dev/null 2>&1; then
+for n in 4 3 2 5 6 7 8 9 10 11 12 13 14 15; do
+    ip="192.168.4.$n"
+    if ssh $SSH_OPTS root@"$ip" "test -f /usr/bin/conn_DigitalIPodOut" </dev/null >/dev/null 2>&1; then
         NAC_IP="$ip"
         break
     fi
 done
 
 if [ -z "$NAC_IP" ]; then
-    echo "[ERROR] NAC unit not found (192.168.4.2..10). Check your OPEN-MY-NAC Wi-Fi connection."
+    echo "[ERROR] NAC unit not found (192.168.4.2..15). Check your OPEN-MY-NAC Wi-Fi connection."
     read -r -p "Press Enter to close..."
     exit 1
 fi
@@ -45,11 +46,27 @@ case "$sb_ans" in
 esac
 
 echo ""
-echo "[1/2] Uploading package to NAC..."
+echo "[1/4] Mandatory pre-install backup..."
+bash ./mac_backup_multimedia.command --label 1 || {
+    echo "[ERROR] Backup failed, so installation was not started. Nothing was changed on the vehicle."
+    read -r -p "Press Enter to close..."
+    exit 1
+}
+
+echo "[2/4] Uploading package to NAC..."
 COPYFILE_DISABLE=1 tar -czf - -C "$PWD" nac | ssh $SSH_OPTS root@"$NAC_IP" "rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2 && tar -xzf - -C /tmp/ds7v2"
 
-echo "[2/2] Running installer..."
-ssh -t $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kur.sh $PHONE_ARG $SB_ARG"
+echo "[3/4] Running installer..."
+if ! ssh $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kur.sh $PHONE_ARG $SB_ARG --no-reboot" </dev/null; then
+    echo "[ERROR] Installation did not finish. Do not reboot; send the complete text above."
+    read -r -p "Press Enter to close..."
+    exit 1
+fi
+
+echo "[4/4] Post-install backup..."
+bash ./mac_backup_multimedia.command --label 2 || echo "[WARNING] Post-install backup failed; retry with mac_backup_multimedia.command."
 
 echo ""
-read -r -p "Done. Press Enter to close..."
+read -r -p "Installation finished. Reboot the NAC now? [y/N] " rb
+case "$rb" in [yY]*) ssh $SSH_OPTS root@"$NAC_IP" "sync; /sbin/reboot" </dev/null || true ;; esac
+read -r -p "Press Enter to close..."
