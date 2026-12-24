@@ -43,7 +43,6 @@ A clean, vehicle-verified, reversible enhancement suite for **2018+ DS 7 Crossba
 
 ### Optional Modules
 * **Android Auto Auto-Start & Cluster Metadata (`aa`):** Auto-launches Android Auto on USB connect and enables cluster media metadata.
-* **Turkey FM Radio Extra Station Logos (`radio`):** Preserves all 23 factory Turkish station logos while adding verified national stations (*Kral Pop, Metro FM, TRT Radyo 3, Radyo Fenomen, Power FM `30CA`*).
 
 > **Intentionally Excluded:** Rear-view camera mods and Siri/Navigation volume-boost hacks are **not** included in v2.0. Your vehicle's factory camera feed and OEM audio calibration remain 100% untouched.
 
@@ -69,7 +68,7 @@ Both wizards share the exact same 4-step workflow and smart hardware automation:
 2. **Automatic ESP32-S3 Flasher:** Continuously scans USB ports every 1.5s, filters out Bluetooth COM ports, prioritizes Espressif (`VID_303A`) / CP210x / CH340 / CH9102 / FTDI chips, and flashes `open-my-nac` in one click.
 3. **Automatic NAC IP Discovery:** Parallel TCP port 22 (`SSH-` banner) scanner checks `192.168.4.2–15` in ~1 second (excluding your computer's own IP) and auto-fills the vehicle's IP.
 4. **Selective Install, Health Check & Full Backup:**
-   * Hover over any of the 11 modules to read its live description.
+   * Hover over any of the 10 modules to read its live description.
    * **Health Check:** 100% read-only system audit (`nac/durum.sh`).
    * **Backup Multimedia:** 100% read-only full system/QML/`/etc` backup saved to your Desktop as `DS7-Multimedia-Backup.zip` (never collects personal data such as contacts, GPS history, or passwords).
    * **Selective Uninstall / 100% Factory Restore:** Revert individual modules or restore the entire head unit to factory state.

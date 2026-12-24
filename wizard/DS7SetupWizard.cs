@@ -85,7 +85,6 @@ namespace DS7SetupWizard
         private readonly CheckBox _chkPinch;
         private readonly CheckBox _chkVolume;
         private readonly CheckBox _chkStandby;
-        private readonly CheckBox _chkRadio;
         private readonly CheckBox _chkAA;
         private readonly Button _btnInstall;
         private readonly Button _btnUninstallSel;
@@ -163,7 +162,6 @@ namespace DS7SetupWizard
             _chkPinch = (CheckBox)_win.FindName("ChkPinch");
             _chkVolume = (CheckBox)_win.FindName("ChkVolume");
             _chkStandby = (CheckBox)_win.FindName("ChkStandby");
-            _chkRadio = (CheckBox)_win.FindName("ChkRadio");
             _chkAA = (CheckBox)_win.FindName("ChkAA");
             _btnInstall = (Button)_win.FindName("BtnInstall");
             _btnUninstallSel = (Button)_win.FindName("BtnUninstallSel");
@@ -234,9 +232,9 @@ namespace DS7SetupWizard
             ((Button)_win.FindName("BtnOpen192")).Click += (s, e) => Process.Start("http://192.168.4.1");
 
             // Step 3
-            ((Button)_win.FindName("BtnSelRec")).Click += (s, e) => SetModSelection(true, true, true, true, true, true, true, true, true, false, false);
-            ((Button)_win.FindName("BtnSelAndroid")).Click += (s, e) => SetModSelection(true, true, true, true, true, true, true, true, true, false, true);
-            ((Button)_win.FindName("BtnSelNone")).Click += (s, e) => SetModSelection(false, false, false, false, false, false, false, false, false, false, false);
+            ((Button)_win.FindName("BtnSelRec")).Click += (s, e) => SetModSelection(true, true, true, true, true, true, true, true, true, false);
+            ((Button)_win.FindName("BtnSelAndroid")).Click += (s, e) => SetModSelection(true, true, true, true, true, true, true, true, true, true);
+            ((Button)_win.FindName("BtnSelNone")).Click += (s, e) => SetModSelection(false, false, false, false, false, false, false, false, false, false);
             _btnInstall.Click += async (s, e) => await InstallAsync();
             _btnUninstallSel.Click += async (s, e) => await UninstallSelectedAsync();
             _btnHealth.Click += async (s, e) => await CheckHealthAsync();
@@ -260,8 +258,6 @@ namespace DS7SetupWizard
                 "Replaces the stock top volume bar with a DS 7 v2 smoked glass & diamond overlay featuring 140 ms smooth animation and source labels. Leaves stock files untouched. (44.07.33.32)");
             BindModHover(_chkStandby, "DS 7 B.R.M. Night Standby Screen (Dark)",
                 "Displays a DS 7 B.R.M.-inspired Clous de Paris live analog + digital clock in Dark mode while keeping the top climate bar and tap-to-wake intact. (44.07.33.32)");
-            BindModHover(_chkRadio, "Turkey FM Radio Extra Station Logos",
-                "Adds Kral Pop, Metro FM, TRT Radyo 3, Radyo Fenomen, and Power FM (30CA) station logos without touching the 23 stock Turkey radio logos. (Optional)");
             BindModHover(_chkAA, "Android Auto Auto-Start & Cluster Text",
                 "Automatically launches Android Auto on USB connection and enables track info in the instrument cluster for Android users. (Optional)");
         }
@@ -744,7 +740,7 @@ namespace DS7SetupWizard
             return "-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10";
         }
 
-        private void SetModSelection(bool m03, bool m05, bool m06, bool m10, bool m07, bool phoneBtn, bool pinch, bool volume, bool standby, bool radio, bool aa)
+        private void SetModSelection(bool m03, bool m05, bool m06, bool m10, bool m07, bool phoneBtn, bool pinch, bool volume, bool standby, bool aa)
         {
             _chkMod03.IsChecked = m03;
             _chkMod05.IsChecked = m05;
@@ -755,7 +751,6 @@ namespace DS7SetupWizard
             _chkPinch.IsChecked = pinch;
             _chkVolume.IsChecked = volume;
             _chkStandby.IsChecked = standby;
-            _chkRadio.IsChecked = radio;
             _chkAA.IsChecked = aa;
         }
 
@@ -772,7 +767,6 @@ namespace DS7SetupWizard
             if (_chkPinch.IsChecked == true) list.Add("pinch");
             if (_chkVolume.IsChecked == true) list.Add("volume");
             if (_chkStandby.IsChecked == true) list.Add("standby");
-            if (_chkRadio.IsChecked == true) list.Add("radio");
             return list;
         }
 
@@ -788,7 +782,6 @@ namespace DS7SetupWizard
             if (_chkPinch.IsChecked == true) list.Add("• CarPlay Pinch-to-Zoom (1760×720)");
             if (_chkVolume.IsChecked == true) list.Add("• DS 7 v2 Smoked Glass & Diamond Volume Bar");
             if (_chkStandby.IsChecked == true) list.Add("• DS 7 B.R.M. Clous de Paris Night Standby Screen");
-            if (_chkRadio.IsChecked == true) list.Add("• Turkey FM Radio Extra Station Logos");
             if (_chkAA.IsChecked == true) list.Add("• Android Auto Auto-Start & Cluster Text");
             return list;
         }
@@ -1571,7 +1564,6 @@ namespace DS7SetupWizard
                   <CheckBox x:Name='ChkPinch' IsChecked='True' Cursor='Hand' Content='CarPlay Pinch-to-Zoom (1760×720)' FontSize='12.2' FontWeight='SemiBold' Foreground='#161B26' Margin='0,0,0,7' ToolTip='Adds two-finger pinch-to-zoom on CarPlay maps; custom offset-free port calibrated for the DS 7 1760×720 display. (44.07.33.32)'/>
                   <CheckBox x:Name='ChkVolume' IsChecked='True' Cursor='Hand' Content='DS 7 v2 Smoked Glass &amp; Diamond Volume Bar' FontSize='12.2' FontWeight='SemiBold' Foreground='#161B26' Margin='0,0,0,7' ToolTip='Replaces the stock top volume bar with a DS 7 v2 smoked glass &amp; diamond overlay featuring 140 ms smooth animation and source labels. Leaves stock files untouched. (44.07.33.32)'/>
                   <CheckBox x:Name='ChkStandby' IsChecked='True' Cursor='Hand' Content='DS 7 B.R.M. Night Standby Screen (Dark)' FontSize='12.2' FontWeight='SemiBold' Foreground='#161B26' Margin='0,0,0,7' ToolTip='Displays a DS 7 B.R.M.-inspired Clous de Paris live analog + digital clock in Dark mode while keeping the top climate bar and tap-to-wake intact. (44.07.33.32)'/>
-                  <CheckBox x:Name='ChkRadio' IsChecked='False' Cursor='Hand' Content='Turkey FM Radio Extra Station Logos (Optional)' FontSize='12.2' FontWeight='SemiBold' Foreground='#374151' Margin='0,0,0,7' ToolTip='Adds Kral Pop, Metro FM, TRT Radyo 3, Radyo Fenomen, and Power FM (30CA) station logos without touching the 23 stock Turkey radio logos. (Optional)'/>
                   <CheckBox x:Name='ChkAA' IsChecked='False' Cursor='Hand' Content='Android Auto Auto-Start &amp; Cluster Text' FontSize='12.2' FontWeight='SemiBold' Foreground='#374151' ToolTip='Automatically launches Android Auto on USB connection and enables track info in the instrument cluster for Android users. (Optional)'/>
                 </StackPanel>
               </Grid>

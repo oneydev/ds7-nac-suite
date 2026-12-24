@@ -3,7 +3,7 @@
 # DS 7 Crossback (NAC Wave 4 / 44.07.33.32_NAC-r0) — Birlesik Kaldirma Motoru v2.0
 # Secili modulleri veya tum paketi %100 fabrika haline dondurur.
 # Kullanim:
-#   sh kaldir.sh [--only=03,05,06,07,10,phonebtn,pinch,volume,standby,radio,aa] [--no-reboot]
+#   sh kaldir.sh [--only=03,05,06,07,10,phonebtn,pinch,volume,standby,aa] [--no-reboot]
 # ============================================================================
 set -u
 
@@ -20,7 +20,7 @@ ASK_REBOOT=1
 ONLY_LIST=""
 
 MOD_AA=1; MOD_03=1; MOD_05=1; MOD_06=1; MOD_07=1; MOD_10=1
-MOD_PHONEBTN=1; MOD_PINCH=1; MOD_VOLUME=1; MOD_STANDBY=1; MOD_RADIO=1
+MOD_PHONEBTN=1; MOD_PINCH=1; MOD_VOLUME=1; MOD_STANDBY=1
 
 for a in "$@"; do
     case "$a" in
@@ -31,7 +31,7 @@ done
 
 if [ -n "$ONLY_LIST" ]; then
     MOD_AA=0; MOD_03=0; MOD_05=0; MOD_06=0; MOD_07=0; MOD_10=0
-    MOD_PHONEBTN=0; MOD_PINCH=0; MOD_VOLUME=0; MOD_STANDBY=0; MOD_RADIO=0
+    MOD_PHONEBTN=0; MOD_PINCH=0; MOD_VOLUME=0; MOD_STANDBY=0
     for m in $(echo "$ONLY_LIST" | tr ',' ' '); do
         case "$m" in
             01|aa) MOD_AA=1 ;;
@@ -44,7 +44,6 @@ if [ -n "$ONLY_LIST" ]; then
             pinch|zoom|04) MOD_PINCH=1 ;;
             volume|ses|21) MOD_VOLUME=1 ;;
             standby|saat|22) MOD_STANDBY=1 ;;
-            radio|radyo|23) MOD_RADIO=1 ;;
             *) echo "[DS7-KALDIR] HATA: Bilinmeyen modul: $m" >&2; exit 1 ;;
         esac
     done
@@ -58,7 +57,6 @@ say() { echo "[DS7-KALDIR] $*"; }
 [ "$MOD_PHONEBTN" = 1 ] && { say "-> Telefon Tusu yamasi kaldiriliyor..."; sh "$MODS/02_phone_btn_carplay.sh" revert || true; }
 [ "$MOD_VOLUME" = 1 ]   && { say "-> DS 7 Ses Cubugu kaldiriliyor..."; sh "$MODS/21_Volume_Popup/uninstall.sh" || true; }
 [ "$MOD_STANDBY" = 1 ]  && { say "-> DS 7 Bekleme Ekrani kaldiriliyor..."; sh "$MODS/22_Standby_Clock/uninstall.sh" || true; }
-[ "$MOD_RADIO" = 1 ]    && { say "-> Turkiye Radyo Logolari stoga aliniyor..."; sh "$MODS/23_Radio_Logos_TR/uninstall.sh" || true; }
 
 # 2. DS 7 06 ozel servis ve 344x344 yamasi
 if [ "$MOD_06" = 1 ]; then

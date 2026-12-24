@@ -44,18 +44,12 @@ case "$sb_ans" in
     *)     SB_ARG="--with-standby" ;;
 esac
 
-read -r -p "3) Install optional Turkey FM Radio extra logos? [y/N]: " rd_ans
-case "$rd_ans" in
-    [yY]*) RD_ARG="--with-radio" ;;
-    *)     RD_ARG="--no-radio" ;;
-esac
-
 echo ""
 echo "[1/2] Uploading package to NAC..."
 COPYFILE_DISABLE=1 tar -czf - -C "$PWD" nac | ssh $SSH_OPTS root@"$NAC_IP" "rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2 && tar -xzf - -C /tmp/ds7v2"
 
 echo "[2/2] Running installer..."
-ssh -t $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kur.sh $PHONE_ARG $SB_ARG $RD_ARG"
+ssh -t $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kur.sh $PHONE_ARG $SB_ARG"
 
 echo ""
 read -r -p "Done. Press Enter to close..."

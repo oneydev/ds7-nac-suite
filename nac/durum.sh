@@ -98,10 +98,6 @@ else
     printf "  %-34s : Stok\n" "22 DS 7 B.R.M. Bekleme Ekrani"
 fi
 
-# Radyo TUR logo sayisi
-tur_cnt=$(ls -1 "$R/mnt/mmc_ovip/media/datastore/radio/stationLogos/TUR/"*.png 2>/dev/null | wc -l | tr -d ' ')
-printf "  %-34s : %s PNG istasyon (23 stok + ek)\n" "23 Turkiye FM Radyo Logolari" "${tur_cnt:-0}"
-
 # Siri/Nav ses (stok kontrolu — kaldirildigini dogrulamak icin)
 s_sha=$(sha_of "$R/usr/lib/libprodControllerCfg.so.1.0.0")
 case "$s_sha" in

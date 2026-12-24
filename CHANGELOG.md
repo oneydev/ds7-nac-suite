@@ -2,6 +2,13 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
+## [2.0.2] — 2026-12-25
+
+### Removed
+- **Turkey FM radio station logos (`23`)** were removed from the installer, both wizards and the docs. Factory radio logos are untouched.
+
+If you installed them with v2.0.1, uninstall them with v2.0.1 first (`sh nac/kaldir.sh --only=radio`); this version no longer contains their uninstaller.
+
 ## [2.0.1] — 2026-12-25
 
 ### Fixed

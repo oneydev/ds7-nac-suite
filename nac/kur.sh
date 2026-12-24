@@ -3,8 +3,8 @@
 # DS 7 Crossback (NAC Wave 4 / 44.07.33.32_NAC-r0) — Birlesik Kurulum Motoru v2.0
 #
 # Arac (NAC) uzerinde root olarak calistirin:
-#   sh kur.sh [--phone=iphone|android|both] [--with-radio] [--no-standby] [--no-volume]
-#             [--only=03,05,06,07,10,phonebtn,pinch,volume,standby,radio,aa] [--no-reboot]
+#   sh kur.sh [--phone=iphone|android|both] [--no-standby] [--no-volume]
+#             [--only=03,05,06,07,10,phonebtn,pinch,volume,standby,aa] [--no-reboot]
 #
 # Not: Kamera modlari ve Siri/Nav ses modulu bu pakette KASITLI OLARAK YOKTUR.
 # ============================================================================
@@ -35,14 +35,11 @@ MOD_PHONEBTN=1  # Fiziksel Telefon Tusu -> CarPlay Ana Ekran
 MOD_PINCH=1     # CarPlay Pinch-to-Zoom (DS 7 1760x720 portu)
 MOD_VOLUME=1    # DS 7 v2 Ultra Ince Fume Cam & Elmas Ses Cubugu
 MOD_STANDBY=1   # DS 7 B.R.M. Clous de Paris Gece Bekleme Ekrani
-MOD_RADIO=0     # Turkiye FM Radyo Marka Logolari (istege bagli)
 MOD_AA=0        # Android Auto Otomatik Baslatma (telefon=android/both ise acilir)
 
 for a in "$@"; do
     case "$a" in
         --phone=*) PHONE_MODE="${a#--phone=}" ;;
-        --with-radio) MOD_RADIO=1 ;;
-        --no-radio) MOD_RADIO=0 ;;
         --with-standby) MOD_STANDBY=1 ;;
         --no-standby) MOD_STANDBY=0 ;;
         --with-volume) MOD_VOLUME=1 ;;
@@ -60,7 +57,7 @@ esac
 
 if [ -n "$ONLY_LIST" ]; then
     MOD_03=0; MOD_05=0; MOD_06=0; MOD_07=0; MOD_10=0
-    MOD_PHONEBTN=0; MOD_PINCH=0; MOD_VOLUME=0; MOD_STANDBY=0; MOD_RADIO=0; MOD_AA=0
+    MOD_PHONEBTN=0; MOD_PINCH=0; MOD_VOLUME=0; MOD_STANDBY=0; MOD_AA=0
     for m in $(echo "$ONLY_LIST" | tr ',' ' '); do
         case "$m" in
             01|aa) MOD_AA=1 ;;
@@ -73,7 +70,6 @@ if [ -n "$ONLY_LIST" ]; then
             pinch|zoom|04) MOD_PINCH=1 ;;
             volume|ses|21) MOD_VOLUME=1 ;;
             standby|saat|22) MOD_STANDBY=1 ;;
-            radio|radyo|23) MOD_RADIO=1 ;;
             *) echo "[DS7-KUR] HATA: Bilinmeyen modul: $m" >&2; exit 1 ;;
         esac
     done
@@ -195,7 +191,7 @@ if [ "$MOD_06" = 1 ] || [ "$MOD_10" = 1 ]; then
     mount -o remount,ro / 2>/dev/null || true
 fi
 
-# 3. DS 7 Ekstra Moduller (Telefon tusu, Pinch-to-Zoom, Ses cubugu v2, Bekleme ekrani, Radyo TR)
+# 3. DS 7 Ekstra Moduller (Telefon tusu, Pinch-to-Zoom, Ses cubugu v2, Bekleme ekrani)
 if [ "$MOD_PHONEBTN" = 1 ]; then
     say "-> Fiziksel Telefon Tusu -> CarPlay Ana Ekran kuruluyor..."
     sh "$MODS/02_phone_btn_carplay.sh" apply || die "Telefon tusu modulu basarisiz"
@@ -214,11 +210,6 @@ fi
 if [ "$MOD_STANDBY" = 1 ]; then
     say "-> DS 7 B.R.M. Clous de Paris Gece Bekleme Ekrani kuruluyor..."
     sh "$MODS/22_Standby_Clock/install.sh" || die "Bekleme ekrani modulu basarisiz"
-fi
-
-if [ "$MOD_RADIO" = 1 ]; then
-    say "-> Turkiye FM Radyo Marka Logolari (23_Radio_Logos_TR) kuruluyor..."
-    sh "$MODS/23_Radio_Logos_TR/install.sh" || die "TR radyo logolari modulu basarisiz"
 fi
 
 # Son guvenlik: / kesinlikle salt-okunur (ro) kalsin

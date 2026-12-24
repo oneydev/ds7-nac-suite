@@ -70,7 +70,7 @@ In your DS 7: **Settings → System Settings → System Configuration → View**
 ## 5. Step 4 — Install, Health Check, Backup & Factory Restore
 
 ### Selective Installation
-* Hover over any of the **11 modules** to read a live summary of what it does and which firmware versions it supports.
+* Hover over any of the **10 modules** to read a live summary of what it does and which firmware versions it supports.
 * Use the quick presets (**iPhone Recommended**, **Include Android**, **Clear**) or toggle individual checkboxes.
 * Keep **Automatically back up factory files before installing** checked (default).
 * Click **Install Selected Modules** (~1–2 minutes).
