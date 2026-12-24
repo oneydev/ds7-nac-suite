@@ -2,7 +2,7 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
-## [Unreleased]
+## [2.0.1] — 2026-12-25
 
 ### Fixed
 - **`44.06.44.22` / `44.02.16.52`: installation stopped at module `03`.** The checksums of the `1760 px` CarPlay patch did not match the bytes it writes on these firmwares, so CarPlay stayed stock and the installer aborted before `05`, `06`, `07` and `10`. Checked offline with files laid out like `44.06`; not yet confirmed on a real `44.06` car. `44.07.33.32` was not affected.
