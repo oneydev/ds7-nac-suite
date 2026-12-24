@@ -11,6 +11,14 @@ A clean, vehicle-verified, reversible enhancement suite for **2018+ DS 7 Crossba
 
 ![DS 7 NAC Suite v2.0 Showcase](docs/showcase.png)
 
+### Real Vehicle Photos (2018 DS 7 Crossback — Live Installed by ONEY)
+
+| 12" True Fullscreen CarPlay Map + Live Cluster | Diamond Cluster: Live Album Art + Map & Turn-by-Turn |
+| :---: | :---: |
+| ![12-inch Fullscreen CarPlay Map](docs/photos/carplay-12inch-fullscreen-map.jpg) | ![Diamond Cluster Media and Map](docs/photos/cluster-diamond-media-nav.jpg) |
+| **Fullscreen Cluster Navigation + ETA** | **12" Fullscreen CarPlay Music + Live Cluster** |
+| ![Fullscreen Cluster Navigation](docs/photos/cluster-fullscreen-map.jpg) | ![12-inch Fullscreen CarPlay Music](docs/photos/carplay-12inch-fullscreen-music.jpg) |
+
 ---
 
 ## Key Features
