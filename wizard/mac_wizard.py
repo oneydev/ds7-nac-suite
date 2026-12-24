@@ -518,7 +518,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </svg>
     <div>
       <h1>DS 7 Crossback — Setup Wizard v2.0</h1>
-      <p>By ONEY · macOS Visual Tool · NAC Wave 4 (44.07 &amp; 44.06)</p>
+      <p>By ONEY (Türkiye 🇹🇷) · macOS Visual Tool · NAC Wave 4 (44.07 &amp; 44.06)</p>
     </div>
   </div>
   <div class="top-actions">

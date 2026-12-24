@@ -1318,7 +1318,7 @@ namespace DS7SetupWizard
           </Canvas>
           <StackPanel VerticalAlignment='Center'>
             <TextBlock Text='DS 7 Crossback — Setup Wizard v2.0' FontSize='15.5' FontWeight='Bold' Foreground='#161B26' TextTrimming='CharacterEllipsis'/>
-            <TextBlock Text='By ONEY  •  DS 7 NAC Wave 4 (44.07 &amp; 44.06)' FontSize='11.2' Foreground='#6B7280' Margin='0,2,0,0' TextTrimming='CharacterEllipsis'/>
+            <TextBlock Text='By ONEY (Türkiye)  •  NAC Wave 4 (44.07 &amp; 44.06)' FontSize='11.2' Foreground='#6B7280' Margin='0,2,0,0' TextTrimming='CharacterEllipsis'/>
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column='1' Orientation='Horizontal' VerticalAlignment='Center'>
