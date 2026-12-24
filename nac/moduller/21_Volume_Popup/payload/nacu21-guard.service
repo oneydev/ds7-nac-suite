@@ -1,0 +1,16 @@
+# 21 Volume Popup: confirms the start and takes our pop-up off when AudioApp fails
+[Unit]
+Description=21 Volume Popup (guard)
+ConditionPathExists=!/run/prohibit_service_start
+DefaultDependencies=no
+After=nacu21-volume.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -c 'test -f /opt/nac-unchained/features/21-volume-popup/volume-boot.sh || exit 0; exec /bin/sh /opt/nac-unchained/features/21-volume-popup/volume-boot.sh guard'
+
+[Install]
+WantedBy=oip-cpi-mandatory.target
+

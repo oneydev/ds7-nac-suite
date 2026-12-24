@@ -1,0 +1,15 @@
+[Unit]
+Description=NAC UNCHAINED 03: hides the NAC side panels while Android Auto or CarPlay fills the screen
+ConditionPathExists=!/run/prohibit_service_start
+DefaultDependencies=no
+
+[Service]
+# Started with basic.target, seconds after power-on (version 3.9): CarPlay can be on screen at ~20 s,
+# and multi-user.target is reached only at ~36 s. /opt is mounted by the stock early-init in the
+# background - possibly after this unit starts - so wait for the file (as nac-unchained.service does).
+ExecStart=/bin/sh -c 'until test -e /opt/nac-unchained/features/03-fullscreen/projection-watch.sh; do usleep 100000; done; exec /bin/sh /opt/nac-unchained/features/03-fullscreen/projection-watch.sh'
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=basic.target

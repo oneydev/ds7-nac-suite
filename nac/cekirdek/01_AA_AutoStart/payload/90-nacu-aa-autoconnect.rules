@@ -1,0 +1,20 @@
+# NAC UNCHAINED - 01 AA AutoStart
+# Every USB plug-in of a possible Android phone starts
+# nacu-aa-connect@<kernel-name>.service, which asks the stock AAP service to
+# start Android Auto. The stock rule 60-usb-trigger-luc.rules reacts only
+# while the system is starting and only boosts cgroups, so a phone plugged
+# in while the NAC is running never gets Android Auto on its own.
+ACTION!="add", GOTO="nacu_aa_end"
+SUBSYSTEM!="usb", GOTO="nacu_aa_end"
+ENV{DEVTYPE}!="usb_device", GOTO="nacu_aa_end"
+# Apple devices: CarPlay has its own working path
+ATTR{idVendor}=="05ac", GOTO="nacu_aa_end"
+# USB hubs
+ATTR{bDeviceClass}=="09", GOTO="nacu_aa_end"
+# phone already switched to Android Open Accessory mode (result of connect)
+ATTR{idVendor}=="18d1", ATTR{idProduct}=="2d0[0-5]", GOTO="nacu_aa_end"
+# phones always report a serial number
+ATTR{serial}!="?*", GOTO="nacu_aa_end"
+TEST!="/opt/nac-unchained/features/01-aa-autostart/aa-connect.sh", GOTO="nacu_aa_end"
+RUN+="/usr/bin/systemctl --no-block start nacu-aa-connect@%k.service"
+LABEL="nacu_aa_end"

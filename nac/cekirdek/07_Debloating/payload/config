@@ -1,0 +1,61 @@
+# NAC UNCHAINED - 07 Debloating - settings (version 2, 23.11)
+# (shell syntax, read by feature-apply.sh at every boot and by dlt-levels.sh
+# when nacu-dlt-levels.service starts). After a change:
+#     sh /opt/nac-unchained/features/07-debloat/feature-apply.sh   and a reboot
+# Each part works on its own and is switched on or off here.
+# The defaults (the user's decision of 23.11, after the bench): five
+# thermometers do not start; the audio thermometer, the cheaper top for
+# CeaService and the quieter DLT log are left stock.
+CONFIG_VERSION=1
+
+# 1. Stock "thermometer" services that do not start. Each one only writes
+# measurements into the DLT log for the engineers of the maker; nothing on
+# the NAC reads them (bench 23.11: the six together 15-21 % of one core).
+# Only these six can be listed; take a name out and that service starts as
+# stock again.
+#   top                            whole process table every 3 s     3.3-4.1 %
+#   topmem                         the same for the memory            0.4 %
+#   conn-mqtt-healthy-monitor      netstat, ip route, systemctl
+#                                  every 5 s, only printed            4.4 %
+#   ovip-sys-gmem-info             gmem_info every 15 s               1.2 %
+#   ovip-sys-diskfree-statistic    df and du every 60 s               0.1 %
+#   ovip-core-audio-pulse-monitor  records the sound output to print
+#                                  its level every 5 s                1.5-1.8 %
+#                                  NOT in the default list: while it runs,
+#                                  the main audio output of pulseaudio is
+#                                  never idle (module-suspend-on-idle never
+#                                  puts it to sleep). Without it the output
+#                                  sleeps in silence and pulseaudio saves
+#                                  about 2 % more. Add it to the list if
+#                                  you want that.
+THERMOMETERS="top topmem conn-mqtt-healthy-monitor ovip-sys-gmem-info ovip-sys-diskfree-statistic"
+
+# 2. 1 = CeaService (Car Easy Apps) gets a cheaper "top". It runs
+# "top -d 0.001 -n10b" every few seconds - ten passes over all processes for
+# one CPU figure (6.4-7.3 % of one core). Ours runs the stock top with two
+# passes and gives CeaService the same ten lines in the stock format, with
+# real figures. 0 = stock.
+# OFF by default (decision of 22.11): CeaService is a real function with a
+# strict stock recovery, and the gain is small (about 5 %).
+# To switch it on later: set 1 here, run feature-apply.sh (see the top of this
+# file) and reboot. A later install.sh keeps this file, so it stays on;
+# install.sh --reset brings 0 back.
+CEA_TOP=0
+
+# 3. 1 = the chatty DLT contexts below keep only their warnings and errors
+# (level "warn"; the info lines stop). Only the running log daemon is told,
+# with the stock dlt-control; nothing is written to files, and every reboot
+# brings the stock levels back. 0 = stock.
+# OFF by default (decision of 23.11): on the bench, with this part on, the
+# watcher of 03 once missed the hiding of the Android Auto picture, and the
+# NAC side panels stayed without icons for a few minutes. The cause is not
+# proven. To switch it on: set 1 here, run feature-apply.sh and reboot.
+DLT_LEVELS=0
+
+# APP:CONTEXT pairs, as the DLT viewer shows them but without the trailing
+# dashes (the viewer prints "SNS-" for the context SNS). The default eight gave
+# 395 of 542 messages a second on the bench (22.11). Contexts that NAC
+# UNCHAINED features or their tools read are refused even if listed here
+# (PROTECTED_* in dlt-levels.sh), and so are the whole navigation, the cluster
+# map and Bluetooth. Used only with DLT_LEVELS=1.
+DLT_CONTEXTS="CEAS:VDMN POSA:POSL POSA:SNS POSL:SNS AAPL:SNS CarP:SNS AAPL:ALMO CarP:ALMO"

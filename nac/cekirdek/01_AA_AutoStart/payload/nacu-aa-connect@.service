@@ -1,0 +1,18 @@
+# NAC UNCHAINED - 01 AA AutoStart
+# Started by udev (90-nacu-aa-autoconnect.rules) for each plugged USB device;
+# %i = kernel name of the device, e.g. 1-1. Same pattern as the stock
+# luc@.service, so the work runs outside udev and may take its time.
+[Unit]
+Description=NAC UNCHAINED Android Auto auto-connect (USB %i)
+ConditionPathExists=!/run/prohibit_service_start
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+# /opt is mounted by the stock early-init in the background - possibly after
+# this unit starts (bench 20.11: the framework was skipped at 3 s). So wait
+# for the file instead of checking it once.
+ExecStart=/bin/sh -c 'until test -e /opt/nac-unchained/features/01-aa-autostart/aa-connect.sh; do usleep 100000; done; exec /bin/sh /opt/nac-unchained/features/01-aa-autostart/aa-connect.sh %i'
+# worst case: 12 s looking for the phone + 90 s waiting for the AAP service
+# + 120 s waiting for the end of the NAC start-up + 60 s of connect() retries
+TimeoutStartSec=360

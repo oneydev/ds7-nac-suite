@@ -1,0 +1,8 @@
+readFromFile=true
+nacu=fullscreen
+videoResolution=1080p
+screenWidth=1920
+screenHeight=1080
+widthMargin=0
+heigthMargin=360
+videoDPI=240

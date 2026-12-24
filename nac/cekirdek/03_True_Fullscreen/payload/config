@@ -1,0 +1,16 @@
+# NAC UNCHAINED - 03 True fullscreen - switches (version 3)
+# 1 = apply, 0 = undo. After a change run
+#     sh /opt/nac-unchained/features/03-fullscreen/feature-apply.sh
+# and reboot the NAC.
+CONFIG_VERSION=3
+# /home/root/cfg: Android Auto 1080p frame, the phone draws 1920x720 in it
+AA_CFG=1
+# conn_AndroidAutoProjection.out: 1080p crop rectangle (stock code uses 800x480)
+PATCH_AAP=1
+# libAAutoHMILib.so.1.0.0: Android Auto picture at x = 0 instead of 320
+PATCH_HMI=1
+# hide the NAC side panels while the Android Auto picture is on screen
+SIDEBARS=1
+# CarPlay across the whole screen too: libCarPlayAL (the iPhone is told 1920 px)
+# and libCarPlayHMILib (the picture at x = 0); needs SIDEBARS=1
+CARPLAY_FULLSCREEN=1

@@ -1,0 +1,23 @@
+# NAC UNCHAINED - 10 Misc Stuff - settings (shell syntax)
+# Every switch is one small thing: 1 = on, 0 = off. After a change run
+#     sh /opt/nac-unchained/features/10-misc-stuff/feature-apply.sh
+# and reboot the NAC.
+CONFIG_VERSION=2
+
+# The music of CarPlay on the instrument cluster: title, artist and album
+# (stock: only a note, no text). The cluster names the source "iPod".
+CARPLAY_TEXT=1
+
+# ... and the album cover. The cluster shows it only together with
+# CARPLAY_TEXT=1.
+CARPLAY_COVER=1
+
+# The cover is the one of the track that plays - on the cluster and on the
+# Music screen (stock: the first cover since the phone was connected stays).
+COVER_FRESH=1
+
+# Android Auto on an OLD instrument cluster, one that shows the cover but no
+# title and no artist: 1 = it shows them too. The source is then named "USB",
+# on every cluster. A new one shows the title anyway: 0 there gives the name
+# "Android Auto" back.
+AA_TRACK_TEXT=1

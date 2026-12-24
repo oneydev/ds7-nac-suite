@@ -1,0 +1,7 @@
+# NAC UNCHAINED - what install-all.sh and uninstall-all.sh show about this feature.
+# NAME = its name, INFO = one line on what it does, ALT = the number of a feature it
+# is never installed together with (an alternative), FIRMWARE = the firmware versions it
+# is made for (_framework/fw-detect.sh tells them by the NAC's files). Nothing of this goes to the NAC's /opt.
+NAME=Misc Stuff
+INFO=CarPlay track and cover on the cluster; Android Auto text on old clusters
+FIRMWARE=44.07.33.32 44.07.05.22 44.06.44.22 44.02.16.52

@@ -1,0 +1,17 @@
+# 21 Volume Popup: our pop-up for this start. Waits up to 10 s for /opt and the media partition.
+# Early, and next to AudioApp, not before it: AudioApp reads the pop-up's file only when it is first needed, and never waits for us.
+[Unit]
+Description=21 Volume Popup (the pop-up for this start)
+ConditionPathExists=!/run/prohibit_service_start
+DefaultDependencies=no
+After=tmp.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=20
+ExecStart=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do test -d /opt/nac-unchained/features && test -d /mnt/mmc_ovip/media && break; usleep 500000; done; test -f /opt/nac-unchained/features/21-volume-popup/volume-boot.sh || exit 0; exec /bin/sh /opt/nac-unchained/features/21-volume-popup/volume-boot.sh boot'
+
+[Install]
+WantedBy=oip-cpi-mandatory.target
+

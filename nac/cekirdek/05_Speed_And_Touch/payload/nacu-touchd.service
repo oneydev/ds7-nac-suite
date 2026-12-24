@@ -1,0 +1,25 @@
+# NAC UNCHAINED - 05 Speed and touch (feature 05-speed-touch)
+# The touch relay for the NAC user interface. It must be ready before the
+# compositor opens /dev/input/localgestures0 (it does not watch for new
+# devices): Type=forking - the start returns when our device exists and the
+# link points to it (at most a few seconds; if not, the stock device stays).
+[Unit]
+Description=NAC UNCHAINED 05: touches for the NAC user interface without the driver's 9-frame queue
+DefaultDependencies=no
+ConditionPathExists=!/run/prohibit_service_start
+After=tmp.mount systemd-udevd.service
+Before=wayland.service
+
+[Service]
+Type=forking
+ExecStartPre=-/sbin/modprobe uinput
+# /opt is mounted by the stock early-init in the background - possibly after
+# this unit starts (bench 20.11: the framework was skipped at 3 s). So wait
+# for the file instead of checking it once.
+ExecStart=/bin/sh -c 'until test -e /opt/nac-unchained/features/05-speed-touch/touchd-run.sh; do usleep 100000; done; exec /bin/sh /opt/nac-unchained/features/05-speed-touch/touchd-run.sh'
+TimeoutStartSec=20
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=wayland.service

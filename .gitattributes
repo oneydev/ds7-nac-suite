@@ -1,0 +1,12 @@
+# Keep Unix LF endings for shell scripts, macOS .command launchers, and Python
+*.sh text eol=lf
+*.command text eol=lf
+*.py text eol=lf
+*.service text eol=lf
+*.rules text eol=lf
+*.qml text eol=lf
+*.exe binary
+*.bin binary
+*.so binary
+*.png binary
+*.zip binary

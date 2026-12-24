@@ -1,0 +1,22 @@
+# NAC UNCHAINED - 07 Debloating (feature 07-debloat)
+# Keeps the chatty DLT contexts of the config at "warn" while the NAC is on
+# (dlt-levels.sh: a pass a little after start-up, then every two minutes).
+# Only the running log daemon is told; nothing is written to files, and every
+# reboot brings the stock levels back.
+# Settings: /opt/nac-unchained/features/07-debloat/config
+# Log: /tmp/nacu07-dlt.log (started again past 64 KB)
+[Unit]
+Description=NAC UNCHAINED 07: quieter DLT log (chatty contexts at warn)
+ConditionPathExists=!/run/prohibit_service_start
+After=dlt.service
+
+[Service]
+# /opt is mounted by the stock early-init in the background - possibly after
+# this unit starts (bench 20.11). So wait for the file instead of checking it once.
+ExecStart=/bin/sh -c 'until test -e /opt/nac-unchained/features/07-debloat/dlt-levels.sh; do usleep 100000; done; exec /bin/sh /opt/nac-unchained/features/07-debloat/dlt-levels.sh'
+StandardOutput=null
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

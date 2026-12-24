@@ -1,0 +1,28 @@
+# NAC UNCHAINED - 06 AA Proxy Cluster Map (feature 06-aa-cluster-map)
+# The words for our libraries in the first seconds of a start: runs feature-apply.sh --early, which writes the files in /tmp
+# that our libraries read when a phone's session begins (Android Auto: nacu06-mode, nacu06-cluster-video, our keys; CarPlay:
+# nacu06-cpalt, nacu06-cpturns) and nothing else. nac-unchained.service writes them too, but only when the turn comes to 06,
+# after the features before it (second 23 on the bench). With CarPlay last on the screen and the iPhone in its socket the
+# iPhone's session begins at second 17-21, and it asks about the screens only then: no map on the cluster until the iPhone
+# was plugged in again (issue 46).
+# Put in place and removed by feature-apply.sh. Nothing waits for this unit; without it all is as before it.
+# Written for systemd 204 (NAC W4).
+[Unit]
+Description=NAC UNCHAINED 06: the words for our libraries early in the start
+ConditionPathExists=!/run/prohibit_service_start
+DefaultDependencies=no
+After=tmp.mount
+
+[Service]
+Type=oneshot
+# stays "active" when it is done: a finished unit of basic.target would be started again with every
+# service that starts ("-": also when the script reports an error)
+RemainAfterExit=yes
+# /opt is mounted by the stock early-init in the background, possibly after this unit starts: the script is
+# waited for, a minute at most. (No dollar signs here: systemd has its own use for them.) A script that does
+# not know --early - an older 06 installed over this one - is not started.
+ExecStart=-/bin/sh -c 'for a in 1 2 3 4 5 6; do for b in 1 2 3 4 5 6 7 8 9 10; do for c in 1 2 3 4 5 6 7 8 9 10; do if test -e /opt/nac-unchained/features/06-aa-cluster-map/feature-apply.sh; then grep -q -e --early /opt/nac-unchained/features/06-aa-cluster-map/feature-apply.sh && exec /bin/sh /opt/nac-unchained/features/06-aa-cluster-map/feature-apply.sh --early > /tmp/nacu06-early.log 2>&1; exit 0; fi; usleep 100000; done; done; done'
+TimeoutStartSec=120
+
+[Install]
+WantedBy=basic.target

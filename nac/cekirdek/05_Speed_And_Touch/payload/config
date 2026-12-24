@@ -1,0 +1,37 @@
+# NAC UNCHAINED - 05 Speed and touch - settings (shell syntax)
+# 1 = on, 0 = off. After a change run
+#     sh /opt/nac-unchained/features/05-speed-touch/feature-apply.sh
+# The frame rate changes at once; the touch part and Android Auto at 60 after
+# a reboot.
+CONFIG_VERSION=3
+
+# The NAC user interface at the full 49 Hz of the screen. Stock: every 2nd
+# refresh = 24.5 pictures per second (bench 19.11). One line in
+# /usr/bin/ovip-sys-framerate-reduction.sh; speech recognition, the start of
+# the NAC and the rear camera keep their stock rates.
+FULL_FRAME_RATE=1
+
+# Touches for the NAC user interface without the touch driver's 9-frame
+# queue (90 ms, bench 19.11): our relay nacu05-touchd.
+FAST_TOUCH=1
+
+# How many driver frames (10 ms each) the relay waits for a 3rd finger
+# (0..9; the driver itself waits 9). 0 = no waiting: every touch reaches the
+# NAC user interface at once. A 3-finger tap still opens the menu (the
+# driver's own device), but the first fingers of it also press what is under
+# them - unless all 3 come down in the same driver frame. 1..9 = wait that
+# many frames (+4 ms for the driver's timing jitter) and drop a touch that
+# gets its 3rd finger in that time.
+HOLD_FRAMES=0
+
+# Android Auto at 60 pictures per second: the NAC asks the phone for 60
+# instead of 30 (one byte of /usr/lib/ovip/Android/libAndroidAutoAppLogic.so;
+# Android Auto knows only 30 and 60). The 49 Hz screen shows up to 49 (bench
+# 19.11: about 43 instead of 25-27 while the map moves). After a reboot.
+AA_60FPS=1
+
+# The map in CarPlay follows the finger: the NAC tells the iPhone that its
+# touch screen is a precise one (one byte of
+# /usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0; stock: a screen of low precision,
+# and the map cannot be dragged). One finger: no pinch. After a reboot.
+CARPLAY_MAP_DRAG=1

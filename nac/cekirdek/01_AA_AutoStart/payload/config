@@ -1,0 +1,34 @@
+# NAC UNCHAINED - 01 AA AutoStart - settings (shell syntax, read by aa-connect.sh)
+# Uncomment and change a line to override the default.
+
+# How many times to look for the phone's USB interfaces, and how far apart.
+#RETRIES=6
+#RETRY_DELAY=2
+
+# What marks an Android phone (any one is enough):
+#  - an interface whose name matches IFACE_REGEX;
+#  - an interface with the class codes of ADB, MTP/PTP or RNDIS (built in);
+#  - a vendor id from ANDROID_VIDS (the phone maker; kept in every USB mode,
+#    also "charging only", where a phone may show no MTP interface at all).
+# Run "aa-connect.sh --scan" to see your phone's vendor id and interfaces.
+#IFACE_REGEX='MTP|PTP|ADB'
+#ANDROID_VIDS='18d1 04e8 2717 22d9 2d95 2a70 12d1 22b8 1004 0fce 0bb4 19d2 17ef 0b05 1bbb 2ae5 29a9 2b4c 1ebf 0502 2916 2970'
+
+# When the phone is already plugged in while the NAC starts: max seconds to wait
+# for the AAP service, then for the end of the NAC start-up (the stock mark
+# /run/luc_startup_finished: last screen and source restored), and the extra
+# pause after waiting. A plug-in on a running NAC does not wait.
+#AAP_WAIT=90
+#STARTUP_WAIT=120
+# More (e.g. 10) if Android Auto sometimes asks to reconnect right after a NAC
+# start: the NAC can keep its welcome screen a few seconds after the mark.
+#SETTLE=1
+
+# connType passed to CEDevice.connect(); 1 = USB.
+#CONN_TYPE=1
+
+# Right after the NAC starts, the Android Auto service is on the bus a little
+# before it is ready and refuses connect() (answer 6). How many times to try
+# again, and how far apart.
+#CONNECT_TRIES=12
+#CONNECT_DELAY=5

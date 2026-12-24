@@ -1,0 +1,25 @@
+#!/bin/sh
+# ============================================================================
+# NAC UNCHAINED - 07 Debloating - a cheaper "top" for CeaService (version 1)
+# CeaService (Car Easy Apps) runs   top -d 0.001 -n10b | grep "Cpu(s)"
+# every few seconds: ten passes over all processes for one CPU figure (bench
+# 22.11: 6.4-7.3 % of one core). Only CeaService finds this file - its PATH
+# starts with this folder (the drop-in nacu07-path.conf of this feature).
+#  - exactly those arguments: the stock top with two passes instead of ten,
+#    and its last "Cpu(s)" line repeated up to ten lines. CeaService gets ten
+#    lines in the stock format with real figures (the first one since start-up,
+#    like the first stock pass; the others the latest short pass) for a fifth
+#    of the work. The lines come from the stock top itself, never from us.
+#  - any other arguments: the stock top, unchanged.
+# Without this file (/opt not mounted yet, feature removed) CeaService finds
+# the stock top further on in its PATH.
+# NACU_ROOT is only for tests on a PC (empty on the NAC).
+# ============================================================================
+TOP=${NACU_ROOT:-}/usr/bin/top
+if [ "$#" = 3 ] && [ "$1" = "-d" ] && [ "$2" = "0.001" ] && [ "$3" = "-n10b" ]; then
+    "$TOP" -d 0.001 -n2b | awk '{ print }
+        index($0, "Cpu(s)") > 0 { n++; last = $0 }
+        END { while (n > 0 && n < 10) { print last; n++ } }'
+    exit 0
+fi
+exec "$TOP" "$@"

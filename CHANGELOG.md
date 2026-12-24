@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite** are documented here.
+
+## [2.0.0] — 2026-12-24
+
+### Added
+- **Windows WPF 4-Step Visual Wizard (`DS7-Setup-Wizard.exe`)** and **macOS Zero-Dependency Visual Web Wizard (`mac_wizard.command` + `wizard/mac_wizard.py`)** with feature parity.
+- **Live Automatic ESP32-S3 USB Port Detection:** Polls every 1.5s, hides Bluetooth COM ports, prioritizes Espressif (`VID_303A`), CP210x, CH340/CH9102, and FTDI USB-Serial bridges.
+- **Parallel Automatic NAC IP Discovery:** Scans `192.168.4.2–15` over TCP port 22 (`SSH-` banner) in ~1 second, excluding the host's own IP.
+- **Interactive Hover Module Summaries:** Hovering any of the 11 modules in Step 4 displays a live description banner and tooltip.
+- **One-Click Read-Only Full Multimedia Backup:** Built into both Windows and macOS wizards (plus standalone `mac_backup_multimedia.command`), saving `DS7-Multimedia-Backup.zip` to Desktop without touching vehicle files or personal data.
+- **One-Click Read-Only Health Check (`nac/durum.sh`):** Audits firmware version, mount states (`ro`), installed modules, and binary integrity.
+- **DS 7 v2 Smoked-Glass & Diamond Volume Bar (`21`):** Non-destructive `mount --bind` QML overlay with 140 ms smooth animation and source label (`44.07.33.32`).
+- **DS 7 B.R.M. Night Standby Clock (`22`):** Non-destructive `mount --bind` *Clous de Paris* analog + digital clock for Dark mode with automatic watchdog rollback (`44.07.33.32`).
+- **Built-in `44.06.44.22_NAC-r0` UIN License Downloader** in Step 1 for upgrading `42.x` units.
+- **Selective Install & Selective Uninstall** (`--only=...`) alongside 100% Factory Restore.
+
+### Changed
+- Unified core (`03`, `05 v4`, `06 v14` + `344×344` DS 7 diamond cluster + turn-by-turn bridge, `07 v2.1`, `10 v2`, optional `01_AA_AutoStart`) and extra modules (`02`, `04` DS 7 `1760×720` pinch-to-zoom, `21`, `22`, optional `23` TR radio logos) under a single clean installer (`nac/kur.sh`) that automatically adapts to `44.07.33.32_NAC-r0` vs `44.06.44.22_NAC-r0`.
+
+### Removed
+- Removed Siri/Navigation volume-boost hack (`01_fix_carplay_sound`) and all rear-view camera mods (`08-rear-camera`, `Better Camera`) to keep OEM camera and audio behavior 100% stock and reliable.

@@ -1,0 +1,8 @@
+# NAC UNCHAINED - 05 Speed and touch (feature 05-speed-touch)
+# The stock rule (60-persistent-touchscreen.rules) links /dev/input/localgestures0
+# to "Continental Local Gestures", whose touches come 9 frames (90 ms) late.
+# Our relay nacu05-touchd makes "NACU Fast Touch" with the same touches without
+# that queue; this rule gives it the same link with a higher priority, so the
+# compositor and HMIInternalApplication open it by the stock path. Without our
+# device the link stays on the stock one. Removed by uninstall.sh / DISABLED.
+KERNEL=="event*", ATTRS{name}=="NACU Fast Touch", SYMLINK+="input/localgestures0", OPTIONS+="link_priority=10"
