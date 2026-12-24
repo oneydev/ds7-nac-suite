@@ -91,11 +91,9 @@ PINCH_WAS_ACTIVE=0
 if [ -f "$R/usr/bin/conn_DigitalIPodOut" ] && [ -x /usr/bin/sha256sum ]; then
     cur_dipo=$(/usr/bin/sha256sum "$R/usr/bin/conn_DigitalIPodOut" 2>/dev/null | awk '{print $1}')
     if [ "$cur_dipo" = "54499bec7e5f0a2aea81bb330811faeff3a2adf30a777a87899bd39c775eb9d5" ]; then
-        if [ "$MOD_03" = 1 ] || [ "$MOD_05" = 1 ] || [ "$MOD_06" = 1 ] || [ "$MOD_07" = 1 ] || [ "$MOD_10" = 1 ] || [ "$MOD_AA" = 1 ]; then
-            say "Mevcut Pinch-to-Zoom yamasi cekirdek fw_detect uyumu icin gecici stoga aliniyor..."
-            if sh "$MODS/04_pinch_zoom_ds7.sh" revert; then
-                PINCH_WAS_ACTIVE=1
-            fi
+        say "Mevcut Pinch-to-Zoom yamasi cekirdek fw_detect uyumu icin gecici stoga aliniyor..."
+        if sh "$MODS/04_pinch_zoom_ds7.sh" revert; then
+            PINCH_WAS_ACTIVE=1
         fi
     fi
 fi

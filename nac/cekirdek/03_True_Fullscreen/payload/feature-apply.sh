@@ -125,10 +125,10 @@ if [ "$(wc -c < "$HMIL" 2>/dev/null | tr -d ' ')" = 518808 ]; then
 fi
 if [ "$(wc -c < "$CPAL" 2>/dev/null | tr -d ' ')" = 1374060 ]; then
     CPAL_SIZE=1374060
-    CPAL_W2=612508; CPAL_O2=bb6b4fa8fa24b9673fbdf347f0bde8dc; CPAL_N2=06a0fd4184375212fdec7c0f115a8ee3
-    CPAL_S2='612520:\105\217\240\343:\267\200\240\343'
-    CPAL_W3=615732; CPAL_O3=c9473527f57b887c25008017d9cb5bf0; CPAL_N3=52eb87edbf1dc82df55256616147721a
-    CPAL_S3='615744:\351\200\240\343:\231\200\240\343'
+    CPAL_W2=612508; CPAL_O2=bb6b4fa8fa24b9673fbdf347f0bde8dc; CPAL_N2=acf08c8268e3e82f8f6f561b4a9c9692
+    CPAL_S2='612520:\103\217\240\343:\267\200\240\343'
+    CPAL_W3=615732; CPAL_O3=c9473527f57b887c25008017d9cb5bf0; CPAL_N3=7f8244e66534286f420453c400786acb
+    CPAL_S3='615744:\341\200\240\343:\231\200\240\343'
 fi
 CPMARK=$D/carplay-on           # "the CarPlay part is applied" - read by the watcher at its start
 

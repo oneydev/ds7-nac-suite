@@ -855,8 +855,7 @@ namespace DS7SetupWizard
                 Log("[3/5] Downloading all UI QML/JS/INI files and TUR radio logos (~2 MB)...");
                 string sh3 =
                     "{ find /mnt/mmc_ovip/media/datastore/ui -type f \\( -name '*.qml' -o -name '*.js' -o -name '*.ini' -o -name '*.json' \\) 2>/dev/null; " +
-                    "echo /mnt/mmc_ovip/media/datastore/radio/PI_Code_List.csv; " +
-                    "find /mnt/mmc_ovip/media/datastore/radio/stationLogos/TUR -type f 2>/dev/null; } | tar -czf - -T - 2>/dev/null\n";
+                    "find /mnt/mmc_ovip/media/datastore/radio/stationLogos/PI_Code_List.csv /mnt/mmc_ovip/media/datastore/radio/stationLogos/TUR -type f 2>/dev/null; } | tar -czf - -T - 2>/dev/null\n";
                 await RunSshPipeToFileAsync(ip, sh3, Path.Combine(outDir, "03_mmc_qml_and_radio_tur.tar.gz"));
 
                 SetStatus("Multimedia backup (4/5) — Downloading /etc and critical libraries (~25 sec)...");

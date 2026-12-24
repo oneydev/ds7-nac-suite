@@ -2,6 +2,13 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
+## [Unreleased]
+
+### Fixed
+- **`44.06.44.22` / `44.02.16.52`: installation stopped at module `03`.** The checksums of the `1760 px` CarPlay patch did not match the bytes it writes on these firmwares, so CarPlay stayed stock and the installer aborted before `05`, `06`, `07` and `10`. Checked offline with files laid out like `44.06`; not yet confirmed on a real `44.06` car. `44.07.33.32` was not affected.
+- **`23` TR radio logos could not be installed:** `PI_Code_List.csv` is now looked up in `radio/stationLogos/`. The same path is fixed in uninstall and in all three multimedia backup tools.
+- **Installing only extra modules (e.g. `--only=radio`) failed with "unsupported firmware"** when Pinch-to-Zoom was already installed.
+
 ## [2.0.0] — 2026-12-24
 
 ### Added

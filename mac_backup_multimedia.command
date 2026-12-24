@@ -78,8 +78,7 @@ echo "[3/5] Archiving UI QML/JS/INI files and radio logos (~2 MB)..."
 ssh $SSH_OPTS root@"$NAC_IP" 'sh -s' > "$OUT_DIR/03_mmc_qml_and_radio.tar.gz" <<'EOF'
 {
   find /mnt/mmc_ovip/media/datastore/ui -type f \( -name '*.qml' -o -name '*.js' -o -name '*.ini' -o -name '*.json' \) 2>/dev/null
-  echo /mnt/mmc_ovip/media/datastore/radio/PI_Code_List.csv
-  find /mnt/mmc_ovip/media/datastore/radio/stationLogos/TUR -type f 2>/dev/null
+  find /mnt/mmc_ovip/media/datastore/radio/stationLogos/PI_Code_List.csv /mnt/mmc_ovip/media/datastore/radio/stationLogos/TUR -type f 2>/dev/null
 } | tar -czf - -T - 2>/dev/null
 EOF
 

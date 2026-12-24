@@ -9,7 +9,7 @@ R=${NACU_ROOT:-}
 MMC="$R/mnt/mmc_ovip"
 RADIO="$MMC/media/datastore/radio"
 TUR_DIR="$RADIO/stationLogos/TUR"
-CSV="$RADIO/PI_Code_List.csv"
+CSV="$RADIO/stationLogos/PI_Code_List.csv"
 BAK="$R/Data/mnt-wt/ds7_ekstra_backup/radio"
 
 MMC_RW=0
