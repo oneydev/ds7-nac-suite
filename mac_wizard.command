@@ -1,5 +1,5 @@
 #!/bin/bash
-# DS 7 Crossback (NAC Wave 4) — macOS Visual Setup Wizard v2.0
+# DS 7 Crossback (NAC Wave 4) — macOS Visual Setup Wizard v2.0 by ONEY
 # Double-click to open the 4-step visual wizard in your default browser.
 cd "$(dirname "$0")"
 

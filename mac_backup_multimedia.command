@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-# DS 7 Crossback — Read-Only NAC Multimedia & QML Full Backup (macOS)
+# DS 7 Crossback — Read-Only NAC Multimedia & QML Full Backup by ONEY (macOS)
 # 100% READ-ONLY — Modifies zero files on the vehicle and NEVER extracts
 # personal data (contacts, GPS history, Wi-Fi/BT passwords).
 # Size: ~16-18 MB | Duration: ~30-45 seconds
@@ -11,7 +11,7 @@ set -e
 SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4"
 
 echo "================================================================"
-echo "  DS 7 — NAC Multimedia Full Backup Tool (~35s, Read-Only)"
+echo "  DS 7 — NAC Multimedia Backup Tool by ONEY (~35s, Read-Only)"
 echo "================================================================"
 echo "Note: Make sure your Mac is connected to OPEN-MY-NAC (openmynac) Wi-Fi."
 echo ""

@@ -1,5 +1,7 @@
 # DS 7 Crossback — Complete Installation & Troubleshooting Guide (v2.0)
 
+> **By ONEY** (`atomkaptan/ds7-nac-suite`)
+
 This guide walks you through every step: verifying or upgrading your NAC Wave 4 firmware, flashing an ESP32-S3 board once, connecting over `OPEN-MY-NAC` Wi-Fi, installing or reverting individual modules, and taking a read-only full multimedia backup.
 
 ---

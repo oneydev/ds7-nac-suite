@@ -1,12 +1,12 @@
 #!/bin/bash
-# DS 7 Crossback (NAC Wave 4) — Full Factory Restore (macOS)
+# DS 7 Crossback (NAC Wave 4) — Full Factory Restore by ONEY (macOS)
 set -e
 cd "$(dirname "$0")"
 
 SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4"
 
 echo "================================================================"
-echo "  DS 7 CROSSBACK (NAC Wave 4) — FACTORY RESTORE (macOS)"
+echo "  DS 7 CROSSBACK (NAC Wave 4) — FACTORY RESTORE by ONEY (macOS)"
 echo "================================================================"
 read -r -p "Remove ALL DS 7 mods and restore 100% factory state? [y/N]: " ans
 case "$ans" in

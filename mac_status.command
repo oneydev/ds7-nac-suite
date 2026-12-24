@@ -1,5 +1,5 @@
 #!/bin/bash
-# DS 7 Crossback (NAC Wave 4) — Read-Only Health & Status Check (macOS)
+# DS 7 Crossback (NAC Wave 4) — Read-Only Health & Status Check by ONEY (macOS)
 set -e
 cd "$(dirname "$0")"
 

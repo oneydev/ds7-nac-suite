@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite** are documented here.
+All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
 ## [2.0.0] — 2026-12-24
 

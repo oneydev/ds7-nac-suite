@@ -1,12 +1,12 @@
 #!/bin/bash
-# DS 7 Crossback (NAC Wave 4) — macOS One-Click Terminal Installer (v2.0)
+# DS 7 Crossback (NAC Wave 4) — macOS One-Click Terminal Installer (v2.0) by ONEY
 set -e
 cd "$(dirname "$0")"
 
 SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4"
 
 echo "================================================================"
-echo "  DS 7 CROSSBACK (NAC Wave 4) — TERMINAL INSTALLER v2.0 (macOS)"
+echo "  DS 7 CROSSBACK (NAC Wave 4) — INSTALLER v2.0 by ONEY (macOS)"
 echo "================================================================"
 echo "Note: Shift to P, open the Radio screen, and connect to OPEN-MY-NAC Wi-Fi."
 echo ""

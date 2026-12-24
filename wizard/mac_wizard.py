@@ -437,7 +437,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DS 7 Crossback — Setup Wizard v2.0 (macOS)</title>
+<title>DS 7 Crossback — Setup Wizard v2.0 (by ONEY)</title>
 <style>
   :root{
     --bg:#F6F4EF;--card:#FFFFFF;--border:#E6E1D6;--gold:#9E7636;--gold-h:#856129;
@@ -518,7 +518,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </svg>
     <div>
       <h1>DS 7 Crossback — Setup Wizard v2.0</h1>
-      <p>DS Community · macOS Visual Tool · NAC Wave 4 (44.07 &amp; 44.06)</p>
+      <p>By ONEY · macOS Visual Tool · NAC Wave 4 (44.07 &amp; 44.06)</p>
     </div>
   </div>
   <div class="top-actions">
