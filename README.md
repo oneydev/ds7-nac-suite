@@ -1,4 +1,4 @@
-# DS 7 Crossback — NAC Wave 4 Enhancement Suite (v2.0) by ONEY
+# DS 7 Crossback — NAC Wave 4 Enhancement Suite  by ONEY
 
 [![Author](https://img.shields.io/badge/Author-ONEY-9E7636?style=flat-square)](https://github.com/oneydev/ds7-nac-suite)
 [![Made in Türkiye](https://img.shields.io/badge/Made%20in-T%C3%BCrkiye%20%F0%9F%87%B9%F0%9F%87%B7-E30A17?style=flat-square)](https://github.com/oneydev/ds7-nac-suite)
