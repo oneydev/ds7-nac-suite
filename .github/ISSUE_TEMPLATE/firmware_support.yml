@@ -1,0 +1,37 @@
+name: Firmware Support / Compatibility Report
+description: Share test results or request Extra module support for another 44.x NAC firmware.
+title: "[Firmware]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Exact NAC Firmware Version
+      placeholder: e.g. 44.06.44.22_NAC-r0
+    validations:
+      required: true
+
+  - type: input
+    id: vehicle
+    attributes:
+      label: Vehicle Model & Year
+      placeholder: e.g. DS 7 Crossback 2019
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: tested_core
+    attributes:
+      label: Core Modules Tested
+      options:
+        - label: 12" Fullscreen CarPlay / AA (03)
+        - label: 49 Hz UI & Fast Touch (05)
+        - label: Diamond Cluster Map & Turn-by-Turn (06)
+        - label: Left Cluster Media & Album Art (10)
+        - label: System Debloat (07)
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes & Multimedia Backup Availability
+      description: Let us know if you took a read-only `DS7-Multimedia-Backup.zip` using the wizard's "Backup Multimedia" button so we can port Extra modules to your firmware.

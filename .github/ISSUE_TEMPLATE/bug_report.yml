@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report an installation, wizard, or head-unit issue.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Computer OS
+      options:
+        - Windows 10 / 11
+        - macOS (Apple Silicon / Intel)
+        - Linux / Manual SSH
+    validations:
+      required: true
+
+  - type: dropdown
+    id: firmware
+    attributes:
+      label: NAC Wave 4 Firmware Version
+      description: Found in Settings → System Settings → System Configuration → View
+      options:
+        - 44.07.33.32_NAC-r0
+        - 44.06.44.22_NAC-r0
+        - Other 44.x version
+        - 42.x (older)
+    validations:
+      required: true
+
+  - type: input
+    id: vehicle
+    attributes:
+      label: Vehicle Model & Year
+      placeholder: e.g. DS 7 Crossback 2018 (12" screen)
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue clearly and which step/module it occurred on.
+    validations:
+      required: true
+
+  - type: textarea
+    id: health_output
+    attributes:
+      label: Health Check / Technical Log Output
+      description: Paste output from the wizard's "Health Check" button or Technical Log (no personal data is included).
+      render: shell

@@ -74,6 +74,10 @@ Both wizards share the exact same 4-step workflow and smart hardware automation:
    * **Backup Multimedia:** 100% read-only full system/QML/`/etc` backup saved to your Desktop as `DS7-Multimedia-Backup.zip` (never collects personal data such as contacts, GPS history, or passwords).
    * **Selective Uninstall / 100% Factory Restore:** Revert individual modules or restore the entire head unit to factory state.
 
+| Step 1 — Firmware Check & 44.06.44.22 UIN License Tool | Step 4 — Selective Install, Live Hover Info & Backup |
+| :---: | :---: |
+| ![Setup Wizard Step 1](docs/photos/wizard-step1.png) | ![Setup Wizard Step 4](docs/photos/wizard-step4.png) |
+
 ---
 
 ## Quick Start
@@ -94,7 +98,7 @@ Download the latest release ZIP from the **[Releases](https://github.com/atomkap
 
 > **macOS Gatekeeper Tip:** On first launch of a `.command` file, if macOS shows an unidentified developer warning, go to **System Settings → Privacy & Security → Open Anyway** (or right-click → **Open**).
 
-For complete step-by-step instructions, USB firmware upgrade details, and troubleshooting, read **[GUIDE.md](GUIDE.md)**.
+For complete step-by-step instructions, USB firmware upgrade details, and troubleshooting, read **[GUIDE.md](GUIDE.md)** or the illustrated **[44.06.44.22_NAC-r0 Update Guide (PDF)](docs/NAC-44.06.44.22-Update-Guide.pdf)**.
 
 ---
 

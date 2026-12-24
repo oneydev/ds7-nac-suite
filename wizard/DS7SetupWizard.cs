@@ -211,7 +211,7 @@ namespace DS7SetupWizard
             {
                 _uinPanel.Visibility = _uinPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             };
-            ((Button)_win.FindName("BtnOpenNacPdf")).Click += (s, e) => OpenLocal("GUIDE.md");
+            ((Button)_win.FindName("BtnOpenNacPdf")).Click += (s, e) => OpenLocal(@"docs\NAC-44.06.44.22-Update-Guide.pdf");
             ((Button)_win.FindName("BtnOpenNacSite")).Click += (s, e) => Process.Start("https://ds4emloty3shq.cloudfront.net/CONTINENTAL/NAC_EU/ovip-int-firmware-version/PSA_ovip-int-firmware-version_44-06-44-22_NAC-r0_NAC_EUR_WAVE4.tar");
             _txtUin.TextChanged += (s, e) => ValidateUin();
             _btnUinDownload.Click += (s, e) =>

@@ -39,19 +39,19 @@ Screen {
     }
 
     function sourceTitle() {
-        if (isMuted) return "S E S S İ Z";
+        if (isMuted) return "M U T E D";
         switch (vstate) {
         case AudioTypes.VolumeStateType_Phone:
-            return "T E L E F O N";
+            return "P H O N E";
         case AudioTypes.VolumeStateType_VR:
-            return "A S İ S T A N";
+            return "V O I C E";
         case AudioTypes.VolumeStateType_NAV:
         case AudioTypes.VolumeStateType_AAP_GUIDANCE:
-            return "N A V İ G A S Y O N";
+            return "N A V I G A T I O N";
         case AudioTypes.VolumeStateType_RINGTONE:
-            return "Z İ L   S E S İ";
+            return "R I N G T O N E";
         default:
-            return "M E D Y A";
+            return "M E D I A";
         }
     }
 
@@ -138,24 +138,24 @@ Screen {
                     id: sourceLabel
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
-                    anchors.topMargin: ScreenInfo.dpiPx(6)
+                    anchors.topMargin: ScreenInfo.dpiPx(4)
                     horizontalAlignment: Text.AlignHCenter
                     color: container.isMuted ? "#88C5A059" : "#D8BA7A"
                     font.family: Style.ambiance.font_4
-                    font.pixelSize: ScreenInfo.dpiPx(11)
+                    font.pixelSize: ScreenInfo.dpiPx(10)
                     maximumLineCount: 1
                     text: container.sourceTitle()
                 }
 
-                // Ince ray (4 px yukseklik — ultra zarif modern gorunum)
+                // Slim track (4 px height — balanced vertical alignment inside pill frame)
                 Rectangle {
                     id: track
                     width: parent.width
                     height: ScreenInfo.dpiPx(4)
                     radius: height / 2
                     anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: ScreenInfo.dpiPx(16)
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: ScreenInfo.dpiPx(5)
                     color: "#36FFFFFF"
 
                     // Akici 140 ms yumusak kayma animasyonlu parlak altin dolgu

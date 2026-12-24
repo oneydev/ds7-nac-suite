@@ -551,7 +551,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <h3>My version is older than 44 (42.x, etc.)</h3>
         <p>42.x firmware versions are not supported. Update to <strong>44.06.44.22_NAC-r0</strong> first (note: <code>r0</code>, not <code>r1</code>); use the tools below to download the firmware and your license key.</p>
         <div class="row">
-          <button class="btn btn-outline" onclick="openLocal('GUIDE.md')">Update Guide</button>
+          <button class="btn btn-outline" onclick="openLocal('docs/NAC-44.06.44.22-Update-Guide.pdf')">Update Guide (PDF)</button>
           <button class="btn btn-outline" onclick="toggleUin()">44.06.44.22 License Tool</button>
         </div>
       </div>
