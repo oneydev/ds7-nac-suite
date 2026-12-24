@@ -1,8 +1,8 @@
 # DS 7 Crossback — NAC Wave 4 Enhancement Suite (v2.0) by ONEY
 
-[![Author](https://img.shields.io/badge/Author-ONEY-9E7636?style=flat-square)](https://github.com/atomkaptan/ds7-nac-suite)
-[![Made in Türkiye](https://img.shields.io/badge/Made%20in-T%C3%BCrkiye%20%F0%9F%87%B9%F0%9F%87%B7-E30A17?style=flat-square)](https://github.com/atomkaptan/ds7-nac-suite)
-[![Vehicle](https://img.shields.io/badge/Vehicle-DS%207%20Crossback%20(2018%2B)-161B26?style=flat-square)](https://github.com/atomkaptan/ds7-nac-suite)
+[![Author](https://img.shields.io/badge/Author-ONEY-9E7636?style=flat-square)](https://github.com/oneydev/ds7-nac-suite)
+[![Made in Türkiye](https://img.shields.io/badge/Made%20in-T%C3%BCrkiye%20%F0%9F%87%B9%F0%9F%87%B7-E30A17?style=flat-square)](https://github.com/oneydev/ds7-nac-suite)
+[![Vehicle](https://img.shields.io/badge/Vehicle-DS%207%20Crossback%20(2018%2B)-161B26?style=flat-square)](https://github.com/oneydev/ds7-nac-suite)
 [![Head Unit](https://img.shields.io/badge/Head%20Unit-Continental%20NAC%20Wave%204-161B26?style=flat-square)](#firmware-compatibility)
 [![Firmware](https://img.shields.io/badge/Firmware-44.07.33.32%20%7C%2044.06.44.22-15803D?style=flat-square)](#firmware-compatibility)
 [![Platforms](https://img.shields.io/badge/Wizard-Windows%20%26%20macOS-2563EB?style=flat-square)](#quick-start)
@@ -82,7 +82,7 @@ Both wizards share the exact same 4-step workflow and smart hardware automation:
 
 ## Quick Start
 
-Download the latest release ZIP from the **[Releases](https://github.com/atomkaptan/ds7-nac-suite/releases)** page and extract it.
+Download the latest release ZIP from the **[Releases](https://github.com/oneydev/ds7-nac-suite/releases)** page and extract it.
 
 ### Windows
 1. Double-click **`DS7-Setup-Wizard.exe`**.
@@ -144,6 +144,6 @@ ds7-nac-suite/
 
 ## Credits & Disclaimer
 
-* **Developed, curated & vehicle-verified in Türkiye 🇹🇷 by ONEY** (`atomkaptan` · DS Türkiye Community).
+* **Developed, curated & vehicle-verified in Türkiye 🇹🇷 by ONEY** (`oneydev` · DS Türkiye Community).
 * Built upon the open-source PSA NAC Wave 4 community ecosystem (`open-my-nac`, `nac_unchained`) and tailored specifically for **DS 7 Crossback** hardware geometry (`1760×720` display, `344×344` CIROCCO diamond cluster, DS HMI theme).
 * **Disclaimer:** This is an independent community project not affiliated with Stellantis, PSA, DS Automobiles, or Continental. Use at your own discretion — always keep a factory backup before modifying vehicle software.
