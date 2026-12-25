@@ -20,6 +20,10 @@ A clean, vehicle-verified, reversible enhancement suite for **2018+ DS 7 Crossba
 | **Fullscreen Cluster Navigation + ETA** | **12" Fullscreen CarPlay Music + Live Cluster** |
 | ![Fullscreen Cluster Navigation](docs/photos/cluster-fullscreen-map.jpg) | ![12-inch Fullscreen CarPlay Music](docs/photos/carplay-12inch-fullscreen-music.jpg) |
 
+**DS 7 v2 Volume Bar Over CarPlay (live on the car)**
+
+![DS 7 volume bar over fullscreen CarPlay](docs/photos/volume-bar-real-car.jpg)
+
 ---
 
 ## Key Features
@@ -68,14 +72,18 @@ Both wizards share the exact same 4-step workflow and smart hardware automation:
 2. **Automatic ESP32-S3 Flasher:** Continuously scans USB ports every 1.5s, filters out Bluetooth COM ports, prioritizes Espressif (`VID_303A`) / CP210x / CH340 / CH9102 / FTDI chips, and flashes `open-my-nac` in one click.
 3. **Automatic NAC IP Discovery:** Parallel TCP port 22 (`SSH-` banner) scanner checks `192.168.4.2–15` in ~1 second (excluding your computer's own IP) and auto-fills the vehicle's IP.
 4. **Selective Install, Health Check & Full Backup:**
-   * Hover over any of the 10 modules to read its live description.
+   * Hover over any module to read its live description.
    * **Health Check:** 100% read-only system audit (`nac/durum.sh`).
    * **Backup Multimedia:** 100% read-only full system/QML/`/etc` backup saved to your Desktop as `DS7-Backup-….tar.gz` (never collects contacts, GPS history, passwords or keys). **Taken automatically before and after every installation**; without the first backup, installation does not start.
    * **Selective Uninstall / 100% Factory Restore:** Revert individual modules or restore the entire head unit to factory state.
 
-| Step 1 — Firmware Check & 44.06.44.22 UIN License Tool | Step 4 — Selective Install, Live Hover Info & Backup |
+| Step 1 — Firmware Check & 44.06.44.22 UIN License Tool | Step 2 — Prepare the ESP32-S3 Board |
 | :---: | :---: |
-| ![Setup Wizard Step 1](docs/photos/wizard-step1.png) | ![Setup Wizard Step 4](docs/photos/wizard-step4.png) |
+| ![Setup Wizard Step 1](docs/photos/wizard-step1.png) | ![Setup Wizard Step 2](docs/photos/wizard-step2.png) |
+| **Step 3 — Find the Vehicle & Verify SSH Login** | **Step 4 — Selective Install, Finished with Both Backups Saved** |
+| ![Setup Wizard Step 3](docs/photos/wizard-step3.png) | ![Setup Wizard Step 4](docs/photos/wizard-step4.png) |
+
+*Screenshots: macOS wizard connected to a simulated NAC. The Windows wizard has the same steps.*
 
 ---
 
