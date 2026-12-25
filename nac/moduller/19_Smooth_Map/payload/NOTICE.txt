@@ -1,0 +1,5 @@
+nacu19-cpdec: decodes the CarPlay cluster map on the NAC's video chip.
+Source: https://github.com/Omelnyk55/nac_unchained/issues/77 (PierreBebawy, 2026-12-25), built unmodified (Zig 0.13.0).
+run.sh was changed for the DS 7. Noncommercial use only.
+Required Notice: Copyright (c) 2026 NAC UNCHAINED authors.
+Terms: https://polyformproject.org/licenses/noncommercial/1.0.0

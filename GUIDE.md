@@ -97,5 +97,7 @@ In your DS 7: **Settings → System Settings → System Configuration → View**
 | ESP32-S3 not detected in Step 2 | You are likely using a charge-only USB cable or the wrong USB-C port on the board (boards with two USB-C ports have one marked `USB`/`OTG` and one `UART`). Try a data cable and the other port. |
 | `Vehicle not found` in Step 3 | Confirm both the **car** and your **computer** are connected to `OPEN-MY-NAC` (`openmynac`), and that the ESP32 LED is solid green. Check `http://192.168.4.1` in your browser to see connected clients. |
 | macOS says `"mac_wizard.command" cannot be opened` | Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. |
+| Cluster map stutters or shows coloured blocks | Run `sh nac/kaldir.sh --only=smooth` on the NAC and reboot; the map goes back to the original decoder. |
+| Standby clock from an older version | It was removed in v2.0.4 because it never appeared on a real car. If you installed it, remove it with `sh nac/kaldir.sh --only=standby`. |
 | `42.x` firmware rejected by installer | By design: `nac_unchained` mods require `44.x` (`44.06.44.22_NAC-r0` or `44.07.33.32_NAC-r0`). Upgrade to `44.06.44.22_NAC-r0` using Step 1 first. |
 | Want to double-check everything after install | Run **Health Check** (`nac/durum.sh`) — it verifies mounts (`ro`), active daemons, and binary hashes in read-only mode. |

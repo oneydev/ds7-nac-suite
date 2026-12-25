@@ -28,7 +28,7 @@ fi
 echo "[OK] Connected to NAC: $NAC_IP"
 echo ""
 
-echo "1) Which phone do you use?"
+echo "Which phone do you use?"
 echo "   [1] iPhone (Apple CarPlay)  [Default]"
 echo "   [2] Android (Android Auto)"
 echo "   [3] Both (CarPlay + Android Auto)"
@@ -37,12 +37,6 @@ case "$p_ans" in
     2) PHONE_ARG="--phone=android" ;;
     3) PHONE_ARG="--phone=both" ;;
     *) PHONE_ARG="--phone=iphone" ;;
-esac
-
-read -r -p "2) Install DS 7 B.R.M. Night Standby Clock (Dark mode)? [Y/n]: " sb_ans
-case "$sb_ans" in
-    [nN]*) SB_ARG="--no-standby" ;;
-    *)     SB_ARG="--with-standby" ;;
 esac
 
 echo ""
@@ -57,7 +51,7 @@ echo "[2/4] Uploading package to NAC..."
 COPYFILE_DISABLE=1 tar -czf - -C "$PWD" nac | ssh $SSH_OPTS root@"$NAC_IP" "rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2 && tar -xzf - -C /tmp/ds7v2"
 
 echo "[3/4] Running installer..."
-if ! ssh $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kur.sh $PHONE_ARG $SB_ARG --no-reboot" </dev/null; then
+if ! ssh $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kur.sh $PHONE_ARG --no-reboot" </dev/null; then
     echo "[ERROR] Installation did not finish. Do not reboot; send the complete text above."
     read -r -p "Press Enter to close..."
     exit 1
@@ -68,5 +62,5 @@ bash ./mac_backup_multimedia.command --label 2 || echo "[WARNING] Post-install b
 
 echo ""
 read -r -p "Installation finished. Reboot the NAC now? [y/N] " rb
-case "$rb" in [yY]*) ssh $SSH_OPTS root@"$NAC_IP" "sync; /sbin/reboot" </dev/null || true ;; esac
+case "$rb" in [yY]*) ssh $SSH_OPTS root@"$NAC_IP" "sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot" </dev/null || true ;; esac
 read -r -p "Press Enter to close..."

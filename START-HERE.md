@@ -23,7 +23,7 @@
 4. When it reports success, click **Reboot Vehicle**.
 5. When the screen is back, unplug the board, connect your phone or dongle, and try CarPlay.
 
-On 44.06.44.22 you get fullscreen, fast touch, the cluster map, cluster media and debloat. The volume bar, standby clock, phone button and pinch-to-zoom are for 44.07.33.32 only and are skipped automatically.
+On 44.06.44.22 you get fullscreen, fast touch, the cluster map, cluster media and debloat. The volume bar, phone button and pinch-to-zoom are for 44.07.33.32 only and are skipped automatically.
 
 ## 4. Keep these files
 - `DS7-Backup-1-CLEAN-….tar.gz`

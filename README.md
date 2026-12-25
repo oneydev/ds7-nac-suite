@@ -30,6 +30,7 @@ A clean, vehicle-verified, reversible enhancement suite for **2018+ DS 7 Crossba
 | **True 12" Fullscreen CarPlay & Android Auto (`03`)** | Expands CarPlay & Android Auto to native DS 7 **`1760×720 @ x=80`** without overlapping the side HVAC touch panels. |
 | **49 Hz Smooth UI & Zero-Latency Touch (`05`)** | Raises display refresh to 49 Hz, eliminates touch drag delay, enables 60 FPS Android Auto, and unlocks smooth CarPlay map panning (`CARPLAY_MAP_DRAG=1`). |
 | **Diamond Cluster Map & Turn-by-Turn (`06` + DS 7 Bridge)** | Projects Apple Maps / Google Maps centered inside the DS 7 digital diamond cluster (**`344×344`**, 15 FPS + lag guard) with wireless-dongle turn arrows, lane/exit cues, distance, and ETA. |
+| **Smooth Cluster Map on the Video Chip (`19`, comes with `06`)** | Decodes the CarPlay cluster map on the NAC's video chip instead of the processor. On one parked DS 7 the decoder's load fell from 20–26 % to 6–8 % of one core; not yet tested on the road. Installed only on `44.07.33.32` units with the tested files, and falls back to the original decoder on any problem. |
 | **Left Cluster Media & Live Album Art (`10` + DS 7 Bridge)** | Displays live track/artist/album info and dynamically refreshing album artwork in the left cluster; removes the DS 7 `5535/5535` media lock. |
 | **System Debloat (`07`)** | Disables 5 redundant background telemetry/logging daemons (`DLT_LEVELS=0`) for a cooler, snappier head unit. |
 
@@ -39,7 +40,6 @@ A clean, vehicle-verified, reversible enhancement suite for **2018+ DS 7 Crossba
 | **CarPlay Pinch-to-Zoom (`04`)** | Two-finger pinch-to-zoom inside CarPlay maps, specifically ported to DS 7's **`1760×720`** canvas with zero coordinate drift. |
 | **Physical Phone Button → CarPlay Dashboard (`02`)** | Maps the steering-wheel / console Phone button directly to the Apple CarPlay Dashboard. |
 | **DS 7 v2 Smoked-Glass & Diamond Volume Bar (`21`)** | Ultra-slim smoked glass body, brushed champagne-gold frame, 140 ms smooth animation, and audio source label. **Non-destructive (`mount --bind`) — never alters stock QML on disk.** |
-| **DS 7 B.R.M. Night Standby Clock (`22`)** | Replaces the blank Dark-mode screen with a B.R.M.-inspired *Clous de Paris* live analog + digital clock while preserving the top HVAC strip and tap-to-wake. **Non-destructive (`mount --bind`) with automatic watchdog rollback.** |
 
 ### Optional Modules
 * **Android Auto Auto-Start & Cluster Metadata (`aa`):** Auto-launches Android Auto on USB connect and enables cluster media metadata.
@@ -104,7 +104,7 @@ For complete step-by-step instructions, USB firmware upgrade details, and troubl
 ## Safety & Architecture Guarantees
 
 * **SHA-256 Verification:** Every binary patch verifies pre- and post-write SHA-256 checksums and stores untouched originals permanently in `/Data/mnt-wt/ds7_ekstra_backup/`.
-* **Non-Destructive UI Overlays:** Volume Bar (`21`) and Night Standby Clock (`22`) use `mount --bind` overlays with a boot watchdog — stock QML files on flash are never overwritten, and any anomaly automatically reverts to factory QML.
+* **Non-Destructive UI Overlays:** The Volume Bar (`21`) uses a `mount --bind` overlay with a boot watchdog — the stock QML file on flash is never overwritten, and any anomaly automatically reverts to factory QML.
 * **Read-Only Remount:** At the end of every operation, `/` and `/mnt/mmc_ovip` are remounted read-only (`ro`) and synced cleanly.
 * **100% Reversible:** One click in either wizard (or `sh /tmp/ds7v2/nac/kaldir.sh`) restores the head unit to factory condition.
 
@@ -145,5 +145,5 @@ ds7-nac-suite/
 ## Credits & Disclaimer
 
 * **Developed, curated & vehicle-verified in Türkiye 🇹🇷 by ONEY** (`oneydev` · DS Türkiye Community).
-* Built upon the open-source PSA NAC Wave 4 community ecosystem (`open-my-nac`, `nac_unchained`) and tailored specifically for **DS 7 Crossback** hardware geometry (`1760×720` display, `344×344` CIROCCO diamond cluster, DS HMI theme).
+* Built upon the open-source PSA NAC Wave 4 community ecosystem (`open-my-nac`, `nac_unchained`; the video-chip decoder in `19` is by PierreBebawy, [nac_unchained#77](https://github.com/Omelnyk55/nac_unchained/issues/77), PolyForm Noncommercial 1.0.0) and tailored specifically for **DS 7 Crossback** hardware geometry (`1760×720` display, `344×344` CIROCCO diamond cluster, DS HMI theme).
 * **Disclaimer:** This is an independent community project not affiliated with Stellantis, PSA, DS Automobiles, or Continental. Use at your own discretion — always keep a factory backup before modifying vehicle software.

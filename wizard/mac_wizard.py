@@ -609,7 +609,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <label class="chk" title="Pressing the physical Phone button on the steering wheel or console opens the CarPlay Dashboard directly. (44.07.33.32)" onmouseenter="showModHint('phonebtn')" onmouseleave="resetModHint()"><input type="checkbox" value="phonebtn" checked><span>Physical Phone Button → CarPlay Dashboard<small>Single press opens CarPlay Home</small></span></label>
         <label class="chk" title="Adds two-finger pinch-to-zoom on CarPlay maps, calibrated specifically for the DS 7 1760×720 display without coordinate drift. (44.07.33.32)" onmouseenter="showModHint('pinch')" onmouseleave="resetModHint()"><input type="checkbox" value="pinch" checked><span>CarPlay Pinch-to-Zoom (1760×720)<small>Calibrated two-finger zoom for DS 7 display</small></span></label>
         <label class="chk" title="Replaces the top volume bar with a DS 7 v2 smoked-glass &amp; diamond translucent bar featuring 140 ms animations and source labels. Does not modify stock files. (44.07.33.32)" onmouseenter="showModHint('volume')" onmouseleave="resetModHint()"><input type="checkbox" value="volume" checked><span>DS 7 v2 Smoked-Glass &amp; Diamond Volume Bar<small>140 ms animation, leaves stock files untouched</small></span></label>
-        <label class="chk" title="Shows a DS 7 B.R.M.-inspired Clous de Paris live analog + digital clock in Dark standby mode while preserving the top climate bar and tap-to-wake. (44.07.33.32)" onmouseenter="showModHint('standby')" onmouseleave="resetModHint()"><input type="checkbox" value="standby" checked><span>DS 7 B.R.M. Night Standby Clock (Dark Mode)<small>Clous de Paris live analog + digital clock</small></span></label>
         <label class="chk" title="Automatically launches Android Auto when connected via USB and enables cluster track metadata for Android users. (Optional)" onmouseenter="showModHint('aa')" onmouseleave="resetModHint()"><input type="checkbox" value="aa"><span>Android Auto Auto-Launch &amp; Cluster Metadata<small>For Android phone users</small></span></label>
       </div>
     </div>
@@ -713,13 +712,12 @@ const DEFAULT_MOD_HINT = 'Hover over any module to see full details.';
 const MOD_HINTS = {
   '03': ['12" Fullscreen CarPlay / AA', "Expands CarPlay and Android Auto to true 1760×720 fullscreen on the DS 7 12-inch display without disturbing the side climate panels. (44.07 & 44.06)"],
   '05': ['49 Hz Smooth UI & Instant Touch', "Boosts display refresh to 49 Hz, removes touch latency, enables 60 FPS Android Auto, and unlocks touch-drag panning on CarPlay maps. (44.07 & 44.06)"],
-  '06': ['Diamond Cluster Map (344×344) & Turn Cards', "Projects Apple Maps / Google Maps centered at 344×344 onto the digital diamond cluster; shows turn arrows, distance, exit info, and ETA with wireless dongles. (44.07 & 44.06)"],
+  '06': ['Diamond Cluster Map (344×344) & Turn Cards', "Projects Apple Maps / Google Maps centered at 344×344 onto the digital diamond cluster; shows turn arrows, distance, exit info, and ETA with wireless dongles. Decoded by the video chip on matching 44.07 units. (44.07 & 44.06)"],
   '10': ['Left Cluster Media & Live Album Art', "Displays track/artist info and live-updating album art on the left cluster dial, unlocking the DS 7 5535/5535 media lock. (44.07 & 44.06)"],
   '07': ['System Debloat', "Disables 5 unnecessary background telemetry/logging services to keep the system faster and cooler. (44.07 & 44.06)"],
   'phonebtn': ['Physical Phone Button → CarPlay Dashboard', "Pressing the physical Phone button on the steering wheel or console opens the CarPlay Dashboard directly. (44.07.33.32)"],
   'pinch': ['CarPlay Pinch-to-Zoom (1760×720)', "Adds two-finger pinch-to-zoom on CarPlay maps, calibrated specifically for the DS 7 1760×720 display without coordinate drift. (44.07.33.32)"],
   'volume': ['DS 7 v2 Smoked-Glass & Diamond Volume Bar', "Replaces the top volume bar with a DS 7 v2 smoked-glass & diamond translucent bar featuring 140 ms animations and source labels. Does not modify stock files. (44.07.33.32)"],
-  'standby': ['DS 7 B.R.M. Night Standby Clock (Dark Mode)', "Shows a DS 7 B.R.M.-inspired Clous de Paris live analog + digital clock in Dark standby mode while preserving the top climate bar and tap-to-wake. (44.07.33.32)"],
   'aa': ['Android Auto Auto-Launch & Cluster Metadata', "Automatically launches Android Auto when connected via USB and enables cluster track metadata for Android users. (Optional)"]
 };
 
@@ -740,7 +738,7 @@ function getMods(){
   return Array.from(document.querySelectorAll('.mod-grid input[type=checkbox]:checked')).map(x=>x.value);
 }
 function selPreset(kind){
-  const rec = new Set(['03','05','06','10','07','phonebtn','pinch','volume','standby']);
+  const rec = new Set(['03','05','06','10','07','phonebtn','pinch','volume']);
   if(kind==='android') rec.add('aa');
   document.querySelectorAll('.mod-grid input[type=checkbox]').forEach(x=>{
     x.checked = kind==='none' ? false : rec.has(x.value);

@@ -3,7 +3,7 @@
 # DS 7 Crossback (NAC Wave 4 / 44.07.33.32_NAC-r0) — Birlesik Kaldirma Motoru v2.0
 # Secili modulleri veya tum paketi %100 fabrika haline dondurur.
 # Kullanim:
-#   sh kaldir.sh [--only=03,05,06,07,10,phonebtn,pinch,volume,standby,aa] [--no-reboot]
+#   sh kaldir.sh [--only=03,05,06,smooth,07,10,phonebtn,pinch,volume,standby,aa] [--no-reboot]
 # ============================================================================
 set -u
 
@@ -19,7 +19,7 @@ SYSD="$R/etc/systemd/system"
 ASK_REBOOT=1
 ONLY_LIST=""
 
-MOD_AA=1; MOD_03=1; MOD_05=1; MOD_06=1; MOD_07=1; MOD_10=1
+MOD_AA=1; MOD_03=1; MOD_05=1; MOD_06=1; MOD_19=1; MOD_07=1; MOD_10=1
 MOD_PHONEBTN=1; MOD_PINCH=1; MOD_VOLUME=1; MOD_STANDBY=1
 
 for a in "$@"; do
@@ -30,14 +30,15 @@ for a in "$@"; do
 done
 
 if [ -n "$ONLY_LIST" ]; then
-    MOD_AA=0; MOD_03=0; MOD_05=0; MOD_06=0; MOD_07=0; MOD_10=0
+    MOD_AA=0; MOD_03=0; MOD_05=0; MOD_06=0; MOD_19=0; MOD_07=0; MOD_10=0
     MOD_PHONEBTN=0; MOD_PINCH=0; MOD_VOLUME=0; MOD_STANDBY=0
     for m in $(echo "$ONLY_LIST" | tr ',' ' '); do
         case "$m" in
             01|aa) MOD_AA=1 ;;
             03|fullscreen) MOD_03=1 ;;
             05|speed) MOD_05=1 ;;
-            06|cluster) MOD_06=1 ;;
+            06|cluster) MOD_06=1; MOD_19=1 ;;
+            19|smooth) MOD_19=1 ;;
             07|debloat) MOD_07=1 ;;
             10|media) MOD_10=1 ;;
             phonebtn|phone|02) MOD_PHONEBTN=1 ;;
@@ -56,7 +57,16 @@ say() { echo "[DS7-KALDIR] $*"; }
 [ "$MOD_PINCH" = 1 ]    && { say "-> Pinch-to-Zoom kaldiriliyor..."; sh "$MODS/04_pinch_zoom_ds7.sh" revert || true; }
 [ "$MOD_PHONEBTN" = 1 ] && { say "-> Telefon Tusu yamasi kaldiriliyor..."; sh "$MODS/02_phone_btn_carplay.sh" revert || true; }
 [ "$MOD_VOLUME" = 1 ]   && { say "-> DS 7 Ses Cubugu kaldiriliyor..."; sh "$MODS/21_Volume_Popup/uninstall.sh" || true; }
-[ "$MOD_STANDBY" = 1 ]  && { say "-> DS 7 Bekleme Ekrani kaldiriliyor..."; sh "$MODS/22_Standby_Clock/uninstall.sh" || true; }
+# Bekleme saati (22) v2.0.4'te paketten cikti; eski surumden kaldiysa aractaki kendi dosyalariyla kaldirilir
+SB="$OPT/features/22-standby-clock"
+if [ "$MOD_STANDBY" = 1 ] && [ -d "$SB" ]; then
+    say "-> Eski bekleme saati kaldiriliyor..."
+    touch "$SB/DISABLED"
+    if sh "$SB/feature-apply.sh"; then rm -rf "${SB:?}"; else say "Bekleme saati tam kaldirilamadi, kapali birakildi."; fi
+fi
+
+# 19, 06'nin servisine baglidir: once o kalkar
+[ "$MOD_19" = 1 ]       && { say "-> Akici kadran haritasi kaldiriliyor..."; sh "$MODS/19_Smooth_Map/uninstall.sh" || true; }
 
 # 2. DS 7 06 ozel servis ve 344x344 yamasi
 if [ "$MOD_06" = 1 ]; then

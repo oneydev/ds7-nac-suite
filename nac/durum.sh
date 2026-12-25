@@ -58,6 +58,11 @@ check_feat() {
 check_feat "03-fullscreen"     "03 Tam Ekran (DS 7 1760x720)"
 check_feat "05-speed-touch"    "05 49 Hz + Hizli Dokunmatik"
 check_feat "06-aa-cluster-map" "06 Elmas Kadran Haritasi (344x344)"
+if pidof nacu19-cpdec >/dev/null 2>&1; then st="AKTIF (video cipi)"
+elif [ -e /tmp/nacu19.off ]; then st="ESKI YONTEME DONDU ($(cat /tmp/nacu19.off 2>/dev/null))"
+elif [ -x "$FEAT/19-smooth-map/run.sh" ]; then st="Kurulu (reboot bekliyor)"
+else st="Kurulu degil"; fi
+printf "  %-34s : %s\n" "19 Akici Kadran Haritasi" "$st"
 check_feat "07-debloat"        "07 Sistem Rahatlatma (Debloat)"
 check_feat "10-misc-stuff"     "10 Kadran Medya & Album Kapagi"
 check_feat "01-aa-autostart"   "01 Android Auto Oto-Baslatma"
@@ -89,14 +94,8 @@ else
     printf "  %-34s : Stok\n" "21 DS 7 Ses Cubugu (v2)"
 fi
 
-# Bekleme ekrani (bind-mount kontrolu ile)
-if grep -q HMI_StandByPanel_DS "$R/proc/mounts" 2>/dev/null; then
-    printf "  %-34s : AKTIF (bind-mount canli)\n" "22 DS 7 B.R.M. Bekleme Ekrani"
-elif [ -x "$FEAT/22-standby-clock/feature-apply.sh" ]; then
-    printf "  %-34s : Kurulu (reboot bekliyor / kapali)\n" "22 DS 7 B.R.M. Bekleme Ekrani"
-else
-    printf "  %-34s : Stok\n" "22 DS 7 B.R.M. Bekleme Ekrani"
-fi
+# Bekleme saati artik pakette yok; eski surumden kaldiysa bildir
+[ ! -d "$FEAT/22-standby-clock" ] || printf "  %-34s : Eski surumden kurulu (kaldir.sh --only=standby)\n" "22 Bekleme Saati"
 
 # Siri/Nav ses (stok kontrolu — kaldirildigini dogrulamak icin)
 s_sha=$(sha_of "$R/usr/lib/libprodControllerCfg.so.1.0.0")

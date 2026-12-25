@@ -2,6 +2,18 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
+## [2.0.4] — 2026-12-25
+
+### Added
+- **`19` Smooth cluster map.** The CarPlay cluster map is decoded on the NAC's video chip. It installs together with `06`, only when the car's files match the tested `44.07.33.32` versions, and falls back to the original decoder on any problem. Tested on one parked DS 7 with a wireless dongle: decoder load 20–26 % → 6–8 % of one core, no damaged pictures. Not yet tested on the road. Skip it with `--no-smooth`, remove it with `sh nac/kaldir.sh --only=smooth`. Source: PierreBebawy, nac_unchained#77 (PolyForm Noncommercial 1.0.0).
+
+### Fixed
+- `mac_install.command`: answering "yes" to the reboot question did not restart the NAC. The wizards were not affected.
+
+### Removed
+- **`22` Standby clock.** It installed without errors but never appeared on screen on a real car. If you installed it with an older version, a full uninstall or `sh nac/kaldir.sh --only=standby` still removes it.
+- The release zip no longer contains the ESP32 presets for other head units (Wave 1, AIO), a 5.7 MB GIF and GitHub-only files. The repository still has them.
+
 ## [2.0.3] — 2026-12-25
 
 ### Added
