@@ -2,6 +2,17 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
+## [2.0.5] — 2026-12-25
+
+### Fixed (macOS only)
+- **Step 2 could not install `esptool` with Homebrew's Python** ("externally-managed-environment"). It now gets its own folder (`~/.ds7-nac-esptool`).
+- `mac_backup_multimedia.command` and `mac_install.command` could reject a valid backup because macOS `gzip -t` is stricter; the archive is now checked by reading it to the end.
+- `mac_status.command` and `mac_uninstall.command` now search the same IP range as the installer (192.168.4.2–15).
+- The wizard keeps the Mac awake while it is open.
+
+### Tested
+- Both wizards and all Mac scripts were run on GitHub's virtual Macs (macOS 15 and 26 on Apple silicon, macOS 15 on Intel) against a simulated NAC. No real ESP32 or car was connected.
+
 ## [2.0.4] — 2026-12-25
 
 ### Added

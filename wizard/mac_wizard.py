@@ -211,19 +211,23 @@ def do_flash_esp(port: str) -> bool:
         esptool_cmd = ["esptool.py"]
     elif shutil.which("esptool"):
         esptool_cmd = ["esptool"]
-    else:
-        chk = subprocess.run([sys.executable, "-m", "esptool", "version"], capture_output=True)
-        if chk.returncode == 0:
-            esptool_cmd = [sys.executable, "-m", "esptool"]
+    # Homebrew Python refuses global pip installs (PEP 668), so esptool gets its own folder
+    venv = Path.home() / ".ds7-nac-esptool"
+    venv_py = str(venv / "bin" / "python3")
+    if not esptool_cmd:
+        for py in (sys.executable, venv_py):
+            if Path(py).exists() and subprocess.run([py, "-m", "esptool", "version"], capture_output=True).returncode == 0:
+                esptool_cmd = [py, "-m", "esptool"]
+                break
 
     if not esptool_cmd:
-        append_log("esptool is not installed — installing automatically for current user...")
-        rc = run_stream([sys.executable, "-m", "pip", "install", "--user", "esptool"])
-        if rc == 0:
-            esptool_cmd = [sys.executable, "-m", "esptool"]
+        append_log("esptool is not installed — downloading it (first time only, needs internet)...")
+        if (run_stream([sys.executable, "-m", "venv", "--clear", str(venv)]) == 0
+                and run_stream([venv_py, "-m", "pip", "install", "esptool>=4.7,<6"]) == 0):
+            esptool_cmd = [venv_py, "-m", "esptool"]
         else:
-            append_log("[ERROR] Failed to install esptool. Run in Terminal: pip3 install esptool")
-            set_job(status="esptool is not installed (see Technical Log).")
+            append_log("[ERROR] Could not install esptool. Check your internet connection and try again.")
+            set_job(status="Could not install esptool: check your internet connection and try again (see Technical Log).")
             return False
 
     cmd = [

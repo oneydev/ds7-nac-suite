@@ -6,7 +6,12 @@
 1. Extract the zip to a folder. Do not run anything from inside the zip.
 2. On the car screen open **Settings → System Settings → System Configuration → View**. The version must be `44.06.44.22` or `44.07.33.32`. On `42.x` do not install; follow the update guide in `docs` first.
 3. Plug an **ESP32-S3 (16 MB)** board into your computer.
-4. Windows: `DS7-Setup-Wizard.exe`, Mac: `mac_wizard.command`. Prepare the board in **Step 2**. Skip this if it was already prepared.
+4. Windows: `DS7-Setup-Wizard.exe`, Mac: `mac_wizard.command`. Prepare the board in **Step 2** (needs internet). Skip this if it was already prepared.
+
+**On a Mac, do this at home while you have internet:**
+- If a "Not Opened" window appears, click **Done**, **not Move to Trash**. Then open **System Settings → Privacy & Security → Open Anyway**.
+- If macOS asks for the command line developer tools, click **Install**, then open the file again when it finishes.
+- Keep the MacBook's lid open during the whole installation.
 
 ## 2. Connecting in the car
 1. Outdoors, start the engine, shift to **P**, and keep the engine running until you are done.

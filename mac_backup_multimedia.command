@@ -29,7 +29,7 @@ case "$STAGE:$STATE" in
 esac
 OUT="$HOME/Desktop/DS7-Backup-$NAME-$(date +%Y%m%d-%H%M%S).tar.gz"
 echo "[OK] $NAC_IP — taking the backup, this takes 1-2 minutes..."
-if ssh $SSH_OPTS root@"$NAC_IP" "sh -s" < nac/yedek.sh > "$OUT.part" && gzip -t "$OUT.part"; then
+if ssh $SSH_OPTS root@"$NAC_IP" "sh -s" < nac/yedek.sh > "$OUT.part" && tar -tzf "$OUT.part" >/dev/null; then
     mv "$OUT.part" "$OUT"
     echo "[DONE] $OUT ($(du -m "$OUT" | cut -f1) MB)"
     [ -n "$STAGE" ] || open -R "$OUT" 2>/dev/null
