@@ -109,7 +109,7 @@ case "$FW_VERSION" in
         MOD_PHONEBTN=0; MOD_PINCH=0; MOD_VOLUME=0
         ;;
     *)
-        die "Desteklenmeyen firmware surumu (${FW_NAME:-unknown}). 42.x surumleri desteklenmez; once 44.06.44.22_NAC-r0 veya 44.07.33.32_NAC-r0 surumune gecin. Hicbir dosya degistirilmedi!"
+        die "Desteklenmeyen firmware surumu (${FW_NAME:-unknown}). 42.x surumleri desteklenmez; once 44.07.33.32_NAC-r0 surumune gecin. Hicbir dosya degistirilmedi!"
         ;;
 esac
 

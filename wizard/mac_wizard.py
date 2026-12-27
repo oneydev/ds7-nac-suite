@@ -3,7 +3,7 @@
 DS 7 Crossback — macOS Visual Setup Wizard v2.0 (Zero Dependencies)
 Uses only the Python 3 standard library and opens a clean 4-step DS 7 web UI in your browser.
 Full feature parity with the Windows Setup Wizard (DS7-Setup-Wizard.exe):
-  1) Firmware Version Check + 44.06.44.22_NAC-r0 Update Guide / Firmware & UIN License Downloader
+  1) Firmware Version Check + 44.07.33.32_NAC-r0 Update Guide / Firmware & UIN License Downloader
   2) ESP32-S3 USB Port Auto-Scanner & Flashing (esptool)
   3) OPEN-MY-NAC Automatic IP Discovery & Connection Test
   4) Selective Install, One-Click Health Check, Selective/Full Factory Reset & Reboot
@@ -527,23 +527,23 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </div>
       <div class="box">
         <h3>My version is older than 44 (42.x, etc.)</h3>
-        <p>42.x firmware versions are not supported. Update to <strong>44.06.44.22_NAC-r0</strong> first (note: <code>r0</code>, not <code>r1</code>); use the tools below to download the firmware and your license key.</p>
+        <p>42.x firmware versions are not supported. Update to <strong>44.07.33.32_NAC-r0</strong> first; use the tools below to download the firmware (file name starts with <code>MJBSU_</code>) and your license key.</p>
         <div class="row">
-          <button class="btn btn-outline" onclick="openLocal('docs/NAC-44.06.44.22-Update-Guide.pdf')">Update Guide (PDF)</button>
-          <button class="btn btn-outline" onclick="toggleUin()">44.06.44.22 License Tool</button>
+          <button class="btn btn-outline" onclick="openLocal('docs/NAC-44.07.33.32-Update-Guide.pdf')">Update Guide (PDF)</button>
+          <button class="btn btn-outline" onclick="toggleUin()">44.07.33.32 License Tool</button>
         </div>
       </div>
     </div>
 
     <div class="box amber hidden" id="uinPanel" style="margin-top:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <h3 style="margin:0;color:#7C5B26">44.06.44.22_NAC-r0 License Downloader (via UIN)</h3>
-        <a class="btn btn-ghost" style="color:var(--gold);text-decoration:none" href="https://ds4emloty3shq.cloudfront.net/CONTINENTAL/NAC_EU/ovip-int-firmware-version/PSA_ovip-int-firmware-version_44-06-44-22_NAC-r0_NAC_EUR_WAVE4.tar" target="_blank">Download 44.06.44.22_NAC-r0 Firmware ↗</a>
+        <h3 style="margin:0;color:#7C5B26">44.07.33.32_NAC-r0 License Downloader (via UIN)</h3>
+        <a class="btn btn-ghost" style="color:var(--gold);text-decoration:none" href="https://majestic-web.mpsa.com/nas/eu/mjb00/PSA/mjbsu/MJBSU_ovip-int-firmware-version_001315031692686757.tar" target="_blank">Download 44.07.33.32_NAC-r0 Firmware ↗</a>
       </div>
       <p style="margin-top:6px">Extract <code>SWL</code> + <code>UpdateInfo.xml</code> to a FAT32 (MBR) USB drive, then place the downloaded <code>.key</code> file into the <code>license/</code> folder at the USB root (or try updating without a license folder while connected to a phone Wi-Fi hotspot).</p>
       <div class="row">
         <input type="text" id="txtUin" maxlength="20" placeholder="20-character UIN (e.g. 0D0123456789ABCDEF01)" style="width:350px" oninput="checkUin()">
-        <button class="btn btn-primary" id="btnUin" disabled onclick="downloadUin()">Download 44.06.44.22 License</button>
+        <button class="btn btn-primary" id="btnUin" disabled onclick="downloadUin()">Download 44.07.33.32 License</button>
       </div>
       <div class="msg" id="uinMsg" style="font-size:12px"></div>
     </div>
@@ -699,7 +699,7 @@ function checkUin(){
 }
 function downloadUin(){
   const uin = document.getElementById('txtUin').value.trim().toUpperCase();
-  window.open('https://majestic-web.mpsa.com/mjf00-web/rest/LicenseDownload?mediaVersion=001315031671116172&uin='+uin, '_blank');
+  window.open('https://majestic-web.mpsa.com/mjf00-web/rest/LicenseDownload?mediaVersion=001315031692686757&uin='+uin, '_blank');
 }
 
 function toggleLog(forceOpen){

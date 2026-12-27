@@ -60,7 +60,7 @@ Check your current NAC version in the car: **Settings → System Settings → Sy
 |---|---|---|
 | **`44.07.33.32_NAC-r0`** | **Fully Supported** | All **Core + Extra** features (full suite) |
 | **`44.06.44.22_NAC-r0`** | **Supported (Core)** | All **Core** features automatically (`kur.sh` safely skips 44.07-only binaries) |
-| **`42.x` and older** | **Not Supported** | Upgrade to **`44.06.44.22_NAC-r0`** first *(note: `r0`, never `r1`)* — built-in UIN license downloader included in Step 1 of both wizards |
+| **`42.x` and older** | **Not Supported** | Upgrade to **`44.07.33.32_NAC-r0`** first *(use the file whose name starts with `MJBSU_`)* — built-in UIN license downloader included in Step 1 of both wizards |
 
 ---
 
@@ -68,7 +68,7 @@ Check your current NAC version in the car: **Settings → System Settings → Sy
 
 Both wizards share the exact same 4-step workflow and smart hardware automation:
 
-1. **Firmware Check & UIN License Tool:** Verifies compatibility and provides direct `44.06.44.22_NAC-r0` firmware + UIN `.key` license download for older `42.x` units.
+1. **Firmware Check & UIN License Tool:** Verifies compatibility and provides direct `44.07.33.32_NAC-r0` firmware + UIN `.key` license download for older `42.x` units.
 2. **Automatic ESP32-S3 Flasher:** Continuously scans USB ports every 1.5s, filters out Bluetooth COM ports, prioritizes Espressif (`VID_303A`) / CP210x / CH340 / CH9102 / FTDI chips, and flashes `open-my-nac` in one click.
 3. **Automatic NAC IP Discovery:** Parallel TCP port 22 (`SSH-` banner) scanner checks `192.168.4.2–15` in ~1 second (excluding your computer's own IP) and auto-fills the vehicle's IP.
 4. **Selective Install, Health Check & Full Backup:**
@@ -77,7 +77,7 @@ Both wizards share the exact same 4-step workflow and smart hardware automation:
    * **Backup Multimedia:** 100% read-only full system/QML/`/etc` backup saved to your Desktop as `DS7-Backup-….tar.gz` (never collects contacts, GPS history, passwords or keys). **Taken automatically before and after every installation**; without the first backup, installation does not start.
    * **Selective Uninstall / 100% Factory Restore:** Revert individual modules or restore the entire head unit to factory state.
 
-| Step 1 — Firmware Check & 44.06.44.22 UIN License Tool | Step 2 — Prepare the ESP32-S3 Board |
+| Step 1 — Firmware Check & 44.07.33.32 UIN License Tool | Step 2 — Prepare the ESP32-S3 Board |
 | :---: | :---: |
 | ![Setup Wizard Step 1](docs/photos/wizard-step1.png) | ![Setup Wizard Step 2](docs/photos/wizard-step2.png) |
 | **Step 3 — Find the Vehicle & Verify SSH Login** | **Step 4 — Selective Install, Finished with Both Backups Saved** |
@@ -105,7 +105,7 @@ Download the latest release ZIP from the **[Releases](https://github.com/oneydev
 
 > **macOS Gatekeeper Tip:** On first launch of a `.command` file, if macOS shows an unidentified developer warning, go to **System Settings → Privacy & Security → Open Anyway** (or right-click → **Open**).
 
-For complete step-by-step instructions, USB firmware upgrade details, and troubleshooting, read **[GUIDE.md](GUIDE.md)** or the illustrated **[44.06.44.22_NAC-r0 Update Guide (PDF)](docs/NAC-44.06.44.22-Update-Guide.pdf)**.
+For complete step-by-step instructions, USB firmware upgrade details, and troubleshooting, read **[GUIDE.md](GUIDE.md)** or the illustrated **[44.07.33.32_NAC-r0 Update Guide (PDF)](docs/NAC-44.07.33.32-Update-Guide.pdf)**.
 
 ---
 

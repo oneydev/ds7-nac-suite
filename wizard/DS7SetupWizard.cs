@@ -205,14 +205,14 @@ namespace DS7SetupWizard
             {
                 _uinPanel.Visibility = _uinPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             };
-            ((Button)_win.FindName("BtnOpenNacPdf")).Click += (s, e) => OpenLocal(@"docs\NAC-44.06.44.22-Update-Guide.pdf");
-            ((Button)_win.FindName("BtnOpenNacSite")).Click += (s, e) => Process.Start("https://ds4emloty3shq.cloudfront.net/CONTINENTAL/NAC_EU/ovip-int-firmware-version/PSA_ovip-int-firmware-version_44-06-44-22_NAC-r0_NAC_EUR_WAVE4.tar");
+            ((Button)_win.FindName("BtnOpenNacPdf")).Click += (s, e) => OpenLocal(@"docs\NAC-44.07.33.32-Update-Guide.pdf");
+            ((Button)_win.FindName("BtnOpenNacSite")).Click += (s, e) => Process.Start("https://majestic-web.mpsa.com/nas/eu/mjb00/PSA/mjbsu/MJBSU_ovip-int-firmware-version_001315031692686757.tar");
             _txtUin.TextChanged += (s, e) => ValidateUin();
             _btnUinDownload.Click += (s, e) =>
             {
                 string uin = _txtUin.Text.Trim().ToUpper();
-                string url = "https://majestic-web.mpsa.com/mjf00-web/rest/LicenseDownload?mediaVersion=001315031671116172&uin=" + uin;
-                Log("Opening 44.06.44.22 license download URL: " + url);
+                string url = "https://majestic-web.mpsa.com/mjf00-web/rest/LicenseDownload?mediaVersion=001315031692686757&uin=" + uin;
+                Log("Opening 44.07.33.32 license download URL: " + url);
                 Process.Start(url);
             };
 
@@ -1397,11 +1397,11 @@ namespace DS7SetupWizard
               <Border Grid.Column='2' Background='#FDFBF7' BorderBrush='#E6DFD1' BorderThickness='1.2' CornerRadius='12' Padding='20'>
                 <StackPanel>
                   <TextBlock Text='My version is older than 44 (42.x, etc.)' FontSize='14.2' FontWeight='Bold' Foreground='#161B26'/>
-                  <TextBlock Text='42.x firmware is not supported. Update to 44.06.44.22_NAC-r0 first; use the tools below to download the 44.06.44.22 firmware and license file.'
+                  <TextBlock Text='42.x firmware is not supported. Update to 44.07.33.32_NAC-r0 first; use the tools below to download the firmware (file name starts with MJBSU_) and your license file.'
                              Foreground='#525B6C' FontSize='11.8' TextWrapping='Wrap' Margin='0,8,0,16'/>
                   <StackPanel Orientation='Horizontal'>
                     <Button x:Name='BtnOpenNacPdf' Content='Update Guide' Style='{StaticResource OutlineBtn}' Margin='0,0,8,0'/>
-                    <Button x:Name='BtnVersionOld' Content='44.06.44.22 License Tool' Style='{StaticResource OutlineBtn}'/>
+                    <Button x:Name='BtnVersionOld' Content='44.07.33.32 License Tool' Style='{StaticResource OutlineBtn}'/>
                   </StackPanel>
                 </StackPanel>
               </Border>
@@ -1411,14 +1411,14 @@ namespace DS7SetupWizard
             <Border x:Name='UinPanel' Visibility='Collapsed' Background='#FBF8F1' BorderBrush='#E3D4B7' BorderThickness='1' CornerRadius='10' Padding='16' Margin='0,14,0,0'>
               <StackPanel>
                 <DockPanel>
-                  <TextBlock Text='44.06.44.22_NAC-r0 License Downloader (via UIN Code)' FontWeight='Bold' Foreground='#7C5B26' FontSize='13' VerticalAlignment='Center'/>
-                  <Button x:Name='BtnOpenNacSite' Content='Download 44.06.44.22 Firmware' Style='{StaticResource GhostBtn}' HorizontalAlignment='Right' Foreground='#9E7636'/>
+                  <TextBlock Text='44.07.33.32_NAC-r0 License Downloader (via UIN Code)' FontWeight='Bold' Foreground='#7C5B26' FontSize='13' VerticalAlignment='Center'/>
+                  <Button x:Name='BtnOpenNacSite' Content='Download 44.07.33.32 Firmware' Style='{StaticResource GhostBtn}' HorizontalAlignment='Right' Foreground='#9E7636'/>
                 </DockPanel>
                 <TextBlock Text='Copy SWL + UpdateInfo.xml to a FAT32 (MBR) USB drive; place the downloaded .key file inside the license/ folder on the USB root and plug it into the car (or try without a license folder using a phone Wi-Fi Hotspot).'
                            FontSize='11.3' Foreground='#525B6C' TextWrapping='Wrap' Margin='0,6,0,8'/>
                 <StackPanel Orientation='Horizontal' Margin='0,2,0,6'>
                   <TextBox x:Name='TxtUin' Width='290' Height='34' FontFamily='Consolas' FontSize='13.5' FontWeight='Bold' VerticalContentAlignment='Center' Padding='10,0' MaxLength='20' BorderBrush='#D8CCB8'/>
-                  <Button x:Name='BtnUinDownload' Content='Download 44.06.44.22 License' Style='{StaticResource PrimaryBtn}' IsEnabled='False' Margin='10,0,0,0' Padding='16,6'/>
+                  <Button x:Name='BtnUinDownload' Content='Download 44.07.33.32 License' Style='{StaticResource PrimaryBtn}' IsEnabled='False' Margin='10,0,0,0' Padding='16,6'/>
                 </StackPanel>
                 <TextBlock x:Name='LblUinMsg' Text='Enter the 20-character code after instkey_ on your USB drive (e.g., 0D0123456789ABCDEF01)' FontSize='11.2' Foreground='#64748B'/>
               </StackPanel>
