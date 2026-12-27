@@ -2,7 +2,7 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
-## [Unreleased]
+## [2.0.6] — 2026-12-27
 
 ### Fixed
 - **Step 1 pointed to a firmware file the car can reject.** The `44.06.44.22_NAC-r0` download fails with "version not compatible with hardware" because its signature does not match the file. Both wizards, the guides and the PDF now use the re-signed `44.07.33.32_NAC-r0` (`MJBSU_…001315031692686757.tar`) and its own license key.
