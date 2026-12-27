@@ -24,6 +24,7 @@ SYSD="$R/etc/systemd/system"
 PHONE_MODE="iphone"
 ASK_REBOOT=1
 ONLY_LIST=""
+ONLY=0
 SMOOTH=1
 
 # Varsayilan v2.0 DS 7 "Soft" profil
@@ -45,7 +46,8 @@ for a in "$@"; do
         --no-volume) MOD_VOLUME=0 ;;
         --no-smooth) SMOOTH=0 ;;
         --no-reboot) ASK_REBOOT=0 ;;
-        --only=*) ONLY_LIST="${a#--only=}" ;;
+        --only=*) ONLY=1; ONLY_LIST="${a#--only=}" ;;
+        *) echo "[DS7-KUR] HATA: Bilinmeyen secenek: $a" >&2; exit 1 ;;
     esac
 done
 
@@ -55,7 +57,7 @@ case "$PHONE_MODE" in
     *) echo "[DS7-KUR] HATA: Gecersiz --phone degeri: $PHONE_MODE (iphone|android|both)" >&2; exit 1 ;;
 esac
 
-if [ -n "$ONLY_LIST" ]; then
+if [ "$ONLY" = 1 ]; then
     MOD_03=0; MOD_05=0; MOD_06=0; MOD_19=0; MOD_07=0; MOD_10=0
     MOD_PHONEBTN=0; MOD_PINCH=0; MOD_VOLUME=0; MOD_AA=0
     for m in $(echo "$ONLY_LIST" | tr ',' ' '); do
@@ -79,6 +81,11 @@ fi
 
 say() { echo "[DS7-KUR] $*"; }
 die() { echo "[DS7-KUR] HATA: $*" >&2; exit 1; }
+# koy KAYNAK HEDEF IZIN: ya tam yazilir ya hic (disk doluysa eski dosya kalir)
+koy() {
+    cp "$1" "$2.new" && cmp -s "$1" "$2.new" && chmod "$3" "$2.new" && mv -f "$2.new" "$2" ||
+        { rm -f "$2.new"; die "$2 yazilamadi (yer kalmamis olabilir)"; }
+}
 
 [ -n "$R" ] || [ "$(id -u)" = 0 ] || die "root olarak calistirin"
 [ -f "$NU/_framework/fw-detect.sh" ] || die "cekirdek/_framework/fw-detect.sh bulunamadi"
@@ -86,12 +93,27 @@ die() { echo "[DS7-KUR] HATA: $*" >&2; exit 1; }
 
 # Akilli koruma: conn_DigitalIPodOut daha once DS7 Pinch yamasiyla yamaliysa fw_detect oncesi gecici stoga al
 PINCH_WAS_ACTIVE=0
+# Her cikista: gecici kaldirilan Pinch geri konur, / salt-okunur birakilir
+bitis() {
+    rc=$?
+    trap - EXIT
+    if [ "$PINCH_WAS_ACTIVE" = 1 ]; then
+        say "Onceden kurulu Pinch-to-Zoom geri konuyor..."
+        sh "$MODS/04_pinch_zoom_ds7.sh" apply || { say "HATA: Pinch-to-Zoom geri konamadi; CarPlay fabrika dokunmasiyla calisir."; rc=1; }
+    fi
+    if [ -z "$R" ]; then sync; mount -o remount,ro / 2>/dev/null; fi
+    exit "$rc"
+}
+trap bitis EXIT
+trap 'exit 1' HUP INT TERM
 if [ -f "$R/usr/bin/conn_DigitalIPodOut" ] && [ -x /usr/bin/sha256sum ]; then
     cur_dipo=$(/usr/bin/sha256sum "$R/usr/bin/conn_DigitalIPodOut" 2>/dev/null | awk '{print $1}')
     if [ "$cur_dipo" = "54499bec7e5f0a2aea81bb330811faeff3a2adf30a777a87899bd39c775eb9d5" ]; then
         say "Mevcut Pinch-to-Zoom yamasi cekirdek fw_detect uyumu icin gecici stoga aliniyor..."
         if sh "$MODS/04_pinch_zoom_ds7.sh" revert; then
             PINCH_WAS_ACTIVE=1
+        else
+            die "Mevcut Pinch-to-Zoom gecici kaldirilamadi. Kurulum baslatilmadi."
         fi
     fi
 fi
@@ -111,6 +133,11 @@ case "$FW_VERSION" in
     *)
         die "Desteklenmeyen firmware surumu (${FW_NAME:-unknown}). 42.x surumleri desteklenmez; once 44.07.33.32_NAC-r0 surumune gecin. Hicbir dosya degistirilmedi!"
         ;;
+esac
+
+case "$MOD_03$MOD_05$MOD_06$MOD_19$MOD_07$MOD_10$MOD_AA$MOD_PHONEBTN$MOD_PINCH$MOD_VOLUME" in
+    *1*) ;;
+    *) die "Secilen modullerin hicbiri bu surumde (${FW_VERSION}) kurulamaz. Hicbir dosya degistirilmedi!" ;;
 esac
 
 NACU_FW_OK="$FW_VERSION"
@@ -142,9 +169,9 @@ if [ "$MOD_10" = 1 ]; then
     sh "$NU/10_Misc_Stuff/install.sh" --no-reboot < /dev/null || die "10 kurulumu basarisiz"
     if [ -f "$FEAT/10-misc-stuff/config" ]; then
         if [ "$PHONE_MODE" = "android" ] || [ "$PHONE_MODE" = "both" ]; then
-            sed -i 's/^AA_TRACK_TEXT=0/AA_TRACK_TEXT=1/' "$FEAT/10-misc-stuff/config"
+            sed -i 's/^AA_TRACK_TEXT=0/AA_TRACK_TEXT=1/' "$FEAT/10-misc-stuff/config" || die "10 ayari yazilamadi"
         else
-            sed -i 's/^AA_TRACK_TEXT=1/AA_TRACK_TEXT=0/' "$FEAT/10-misc-stuff/config"
+            sed -i 's/^AA_TRACK_TEXT=1/AA_TRACK_TEXT=0/' "$FEAT/10-misc-stuff/config" || die "10 ayari yazilamadi"
         fi
         sh "$FEAT/10-misc-stuff/feature-apply.sh" || die "10 config uygulamasi basarisiz"
     fi
@@ -153,40 +180,34 @@ fi
 # 2. DS 7 Ozel Elmas Kadran (344x344) + Kablosuz Dongle Donus/Medya Koprusu
 if [ "$MOD_06" = 1 ]; then
     say "-> DS 7 elmas kadran ayarlari (344x344 + A+B gecikme korumasi) uygulaniyor..."
-    [ -f "$FEAT/06-aa-cluster-map/config.before-ds7" ] || cp -p "$FEAT/06-aa-cluster-map/config" "$FEAT/06-aa-cluster-map/config.before-ds7"
-    cp -p "$DS7/06-config-ds7" "$FEAT/06-aa-cluster-map/config"
-    chmod 644 "$FEAT/06-aa-cluster-map/config"
+    [ -f "$FEAT/06-aa-cluster-map/config.before-ds7" ] || koy "$FEAT/06-aa-cluster-map/config" "$FEAT/06-aa-cluster-map/config.before-ds7" 644
+    koy "$DS7/06-config-ds7" "$FEAT/06-aa-cluster-map/config" 644
     sh "$FEAT/06-aa-cluster-map/feature-apply.sh" || die "06 DS 7 config uygulamasi basarisiz"
     sh "$DS7/nacu06-clustermap-patch.sh" "$FEAT/06-aa-cluster-map/nacu06-clustermap" || die "344x344 yamasi basarisiz"
 fi
 
 if [ "$MOD_06" = 1 ] || [ "$MOD_10" = 1 ]; then
     say "-> DS 7 CarPlay donus/medya koprusu (libnacu06cpturns.so) kuruluyor..."
-    mkdir -p "$FEAT/06-aa-cluster-map"
-    cp "$DS7/libnacu06cpturns.so" "$FEAT/06-aa-cluster-map/libnacu06cpturns.so.new"
-    chmod 755 "$FEAT/06-aa-cluster-map/libnacu06cpturns.so.new"
+    [ -n "$R" ] || mount -o remount,rw / || die "/ rw yapilamadi"
+    mkdir -p "$FEAT/06-aa-cluster-map" || die "06 klasoru olusturulamadi"
+    L="$FEAT/06-aa-cluster-map/libnacu06cpturns.so.new"
+    cp "$DS7/libnacu06cpturns.so" "$L" && cmp -s "$DS7/libnacu06cpturns.so" "$L" && chmod 755 "$L" || { rm -f "$L"; die "libnacu06cpturns.so yazilamadi"; }
     if [ -z "$R" ]; then
         LD_PRELOAD="$FEAT/06-aa-cluster-map/libnacu06cpturns.so.new" /bin/true || {
             rm -f "$FEAT/06-aa-cluster-map/libnacu06cpturns.so.new"
             die "libnacu06cpturns.so LD_PRELOAD dogrulamasi basarisiz"
         }
     fi
-    mv -f "$FEAT/06-aa-cluster-map/libnacu06cpturns.so.new" "$FEAT/06-aa-cluster-map/libnacu06cpturns.so"
+    mv -f "$L" "$FEAT/06-aa-cluster-map/libnacu06cpturns.so" || die "libnacu06cpturns.so yerine konamadi"
 
-    mount -o remount,rw / || die "/ rw yapilamadi"
-    mkdir -p "$SYSD/mms-device-monitor.service.d"
-    cp "$DS7/systemd/nacu06-cpturns.conf" "$SYSD/mms-device-monitor.service.d/nacu06-cpturns.conf"
-    chmod 644 "$SYSD/mms-device-monitor.service.d/nacu06-cpturns.conf"
+    mkdir -p "$SYSD/mms-device-monitor.service.d" || die "mms-device-monitor.service.d olusturulamadi"
+    koy "$DS7/systemd/nacu06-cpturns.conf" "$SYSD/mms-device-monitor.service.d/nacu06-cpturns.conf" 644
 
     if [ "$MOD_06" = 1 ]; then
-        mkdir -p "$OPT/ds7-tune" "$SYSD/basic.target.wants"
-        cp "$DS7/ds7-tune/tune.sh" "$OPT/ds7-tune/tune.sh"
-        cp "$DS7/ds7-tune/geri-al.sh" "$OPT/ds7-tune/geri-al.sh"
-        cp "$DS7/ds7-tune/geri-al-cpturns.sh" "$OPT/ds7-tune/geri-al-cpturns.sh"
-        chmod 755 "$OPT/ds7-tune/"*.sh
-        cp "$DS7/systemd/nacu-ds7-tune.service" "$SYSD/nacu-ds7-tune.service"
-        chmod 644 "$SYSD/nacu-ds7-tune.service"
-        ln -sf ../nacu-ds7-tune.service "$SYSD/basic.target.wants/nacu-ds7-tune.service"
+        mkdir -p "$OPT/ds7-tune" "$SYSD/basic.target.wants" || die "ds7-tune klasoru olusturulamadi"
+        for f in tune.sh geri-al.sh geri-al-cpturns.sh; do koy "$DS7/ds7-tune/$f" "$OPT/ds7-tune/$f" 755; done
+        koy "$DS7/systemd/nacu-ds7-tune.service" "$SYSD/nacu-ds7-tune.service" 644
+        ln -sf ../nacu-ds7-tune.service "$SYSD/basic.target.wants/nacu-ds7-tune.service" || die "nacu-ds7-tune etkinlestirilemedi"
     fi
     [ -z "$R" ] && systemctl daemon-reload 2>/dev/null || true
     sync
@@ -207,11 +228,14 @@ fi
 
 if [ "$MOD_PINCH" = 1 ] || [ "$PINCH_WAS_ACTIVE" = 1 ]; then
     say "-> CarPlay Pinch-to-Zoom (DS 7 1760x720) kuruluyor..."
+    PINCH_WAS_ACTIVE=0
     sh "$MODS/04_pinch_zoom_ds7.sh" apply || die "Pinch-to-Zoom modulu basarisiz"
 fi
 
 if [ "$MOD_VOLUME" = 1 ]; then
     say "-> DS 7 v2 Ultra Ince Fume Cam & Elmas Ses Cubugu kuruluyor..."
+    # Tek basina secildiyse ortak cekirdek henuz yoktur
+    [ -f "$OPT/boot-apply.sh" ] || sh "$NU/_framework/install-framework.sh" || die "ortak cekirdek kurulamadi"
     sh "$MODS/21_Volume_Popup/install.sh" || die "Ses cubugu modulu basarisiz"
 fi
 

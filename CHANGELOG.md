@@ -2,6 +2,45 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
+## [2.0.7] — 2026-12-28
+
+### Fixed (on the vehicle)
+- **Selecting only the volume bar failed.** The shared framework it needs was not installed.
+- **`kaldir.sh --only=` with an empty or unknown name** no longer falls through to another action; it stops with an error. Failed steps are now listed and the script no longer reports success.
+- Removing the cluster map while keeping cluster media left the media bridge without its library.
+- Removing fullscreen or fast touch now also removes pinch-to-zoom, which depends on them.
+- The phone-button and pinch scripts refuse to touch a file they do not recognise.
+- Files are written to a temporary name first, and `/` is set back to read-only even when a script stops early.
+- The fullscreen check used checksums from the old 1920 px patch.
+
+### Fixed (Windows and macOS wizards)
+- Health check, uninstall and reboot now find the vehicle and verify the login first, and report failures instead of success.
+- Uninstall does not start if the upload failed.
+- Files are sent with `tar` over SSH, because the NAC has no `scp` program and older SSH clients need one.
+- A backup is accepted only if it contains the seven files needed for a restore.
+- An `esptool` older than 4.9 is replaced; it does not know the reset that ESP32-S3 boards need.
+
+### Fixed (Windows only)
+- The older OpenSSH on some Windows 10 PCs (8.1) rejected the login option the wizard used.
+- After a successful reboot command the wizard could report a failure, because Windows OpenSSH returns `-1` when the connection drops.
+- With the Technical Log open, the bottom buttons were off screen on 768 px high displays.
+
+### Fixed (macOS only)
+- **Step 2 wrote the ESP32 boot record to the wrong address** (`0x19000` instead of `0xf000`). New boards worked anyway, but a board that had been used before could keep its old boot selection. Windows was not affected.
+- Step 2 now restarts the board with `watchdog_reset`, as Windows does.
+- The Technical Log stopped updating after 600 lines.
+- The Terminal scripts stop when the upload fails and no longer ask for an SSH password.
+
+### Changed
+- Street, city and mileage details are blurred in the photos.
+- The guides name `44.06.44.22` without `r0`, because the `r0` download is the one to avoid.
+
+### Tested
+- Install and uninstall scripts: run on a PC against a copy of real `44.07.33.32` vehicle files; all 66 checked factory files were identical after removal.
+- Mac wizard and Terminal scripts: run on virtual Macs (macOS 15 and 26 on Apple silicon, macOS 15 on Intel) against a simulated NAC. No real ESP32 or car was connected.
+- Windows wizards: main buttons and failure cases run on Windows 11 against a simulated NAC, including failed uploads, dropped connections and incomplete backups. With OpenSSH 8.1 only the login was tested.
+- ESP32 write commands: run on an emulated ESP32-S3 with `esptool` 5.7.0. Not completed with 4.x.
+
 ## [2.0.6] — 2026-12-27
 
 ### Fixed

@@ -373,7 +373,10 @@ namespace DS7SetupWizard
             _logOpen = !_logOpen;
             _logDrawer.Visibility = _logOpen ? Visibility.Visible : Visibility.Collapsed;
             _btnToggleLog.Content = _logOpen ? "Hide Technical Log ▲" : "Technical Log ▼";
-            _win.Height = _logOpen ? 865 : 730;
+            // Keep the bottom buttons on screen on 768 px high displays
+            Rect area = SystemParameters.WorkArea;
+            _win.Height = Math.Min(_logOpen ? 865 : 730, area.Height);
+            _win.Top = Math.Max(area.Top, Math.Min(_win.Top, area.Bottom - _win.Height));
         }
 
         private void ValidateUin()
@@ -568,18 +571,20 @@ namespace DS7SetupWizard
                 if (await RunCmdAsync("python", "--version", _pkgRoot) != 0)
                 {
                     _lblFlashMsg.Text = "Python is not installed! Install Python from the opened page (check 'Add to PATH') and try again.";
+                    SetStatus("Python was not found.");
                     _lblFlashMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
                     if (MessageBox.Show("Python was not found on this PC. Open the official download page?", "Python Required", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
                         Process.Start("https://www.python.org/downloads/");
                     return;
                 }
 
-                if (await RunCmdAsync("python", "-m esptool version", _pkgRoot) != 0)
+                if (await RunCmdAsync("python", "-m esptool --after watchdog_reset version", _pkgRoot) != 0)
                 {
                     SetStatus("Installing esptool automatically...");
-                    if (await RunCmdAsync("python", "-m pip install esptool", _pkgRoot) != 0)
+                    if (await RunCmdAsync("python", "-m pip install \"esptool>=4.9,<6\"", _pkgRoot) != 0)
                     {
                         _lblFlashMsg.Text = "Failed to install esptool. Please check your internet connection.";
+                        SetStatus("Failed to install esptool.");
                         _lblFlashMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
                         return;
                     }
@@ -600,6 +605,7 @@ namespace DS7SetupWizard
                 else
                 {
                     _lblFlashMsg.Text = "Flashing failed. Check your USB cable or follow the BOOT+RESET tip below and try again.";
+                    SetStatus("ESP32-S3 flashing failed.");
                     _lblFlashMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
                     if (!_logOpen) ToggleLog();
                 }
@@ -608,6 +614,15 @@ namespace DS7SetupWizard
             {
                 SetBusy(false, _lblStatus.Text);
             }
+        }
+
+        // Only a dotted IPv4 address gets through; the canonical form is what reaches ssh.
+        private static string ParseIpv4(string raw)
+        {
+            IPAddress ip;
+            if (IPAddress.TryParse((raw ?? "").Trim(), out ip) && ip.AddressFamily == AddressFamily.InterNetwork)
+                return ip.ToString();
+            return null;
         }
 
         private static HashSet<string> GetLocalIpv4s()
@@ -657,7 +672,7 @@ namespace DS7SetupWizard
         // Returns "TEMIZ" (clean) / "MODLU" (modded), as nac/yedek.sh prints them; null without a connection.
         private async Task<string> ConnectNacAsync()
         {
-            string preferred = _txtIp.Text.Trim();
+            string preferred = ParseIpv4(_txtIp.Text);
             List<string> hits = await Task.Run(() =>
             {
                 var localIps = GetLocalIpv4s();
@@ -683,7 +698,13 @@ namespace DS7SetupWizard
                 return found;
             });
 
-            string script = File.ReadAllText(Path.Combine(_pkgRoot, @"nac\yedek.sh"));
+            string scriptPath = Path.Combine(_pkgRoot, @"nac\yedek.sh");
+            if (!File.Exists(scriptPath))
+            {
+                MessageBox.Show("nac\\yedek.sh was not found.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return null;
+            }
+            string script = File.ReadAllText(scriptPath);
             string tmp = Path.GetTempFileName();
             try
             {
@@ -739,7 +760,7 @@ namespace DS7SetupWizard
 
         private string SshOpts()
         {
-            return "-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10";
+            return "-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=10";
         }
 
         private void SetModSelection(bool m03, bool m05, bool m06, bool m10, bool m07, bool phoneBtn, bool pinch, bool volume, bool aa)
@@ -830,7 +851,9 @@ namespace DS7SetupWizard
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             string final = Path.Combine(desktop, "DS7-Backup-" + label + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".tar.gz");
             string part = final + ".part";
-            string script = File.ReadAllText(Path.Combine(_pkgRoot, @"nac\yedek.sh"));
+            string scriptPath = Path.Combine(_pkgRoot, @"nac\yedek.sh");
+            if (!File.Exists(scriptPath)) { Log("[ERROR] nac\\yedek.sh was not found."); return null; }
+            string script = File.ReadAllText(scriptPath);
             Log("Taking backup: " + Path.GetFileName(final));
             try
             {
@@ -854,6 +877,8 @@ namespace DS7SetupWizard
                         }
                         if (total != BitConverter.ToUInt32(tail, 0)) throw new InvalidDataException("archive is truncated");
                     }
+                    string[] missing = MissingBackupFiles(part);
+                    if (missing.Length > 0) throw new InvalidDataException("required files missing: " + string.Join(", ", missing));
                 });
                 File.Move(part, final);
                 Log(string.Format("[DONE] {0} ({1:0.0} MB)", final, new FileInfo(final).Length / 1048576.0));
@@ -870,7 +895,118 @@ namespace DS7SetupWizard
             }
         }
 
+        private static readonly string[] RequiredBackupFiles =
+        {
+            "usr/bin/conn_DigitalIPodOut",
+            "usr/bin/conn_AndroidAutoProjection.out",
+            "usr/bin/ExportController",
+            "usr/bin/ExportProtocol",
+            "usr/lib/libiap.so",
+            "usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0",
+            "usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0"
+        };
+
+        // Walks the tar inside a .tar.gz (ustar + GNU 'L' long names). Returns the required files that are missing or empty.
+        // Throws InvalidDataException on a truncated or malformed archive (.NET gzip does not always report truncation).
+        private static string[] MissingBackupFiles(string gzPath)
+        {
+            var found = new HashSet<string>();
+            bool sawEnd = false;
+            using (var fs = File.OpenRead(gzPath))
+            using (var gz = new GZipStream(fs, CompressionMode.Decompress))
+            {
+                var hdr = new byte[512];
+                string longName = null;
+                while (true)
+                {
+                    int n = ReadFully(gz, hdr, 512);
+                    if (n == 0) break;
+                    if (n < 512) throw new InvalidDataException("tar header truncated");
+                    if (Array.TrueForAll(hdr, b => b == 0)) { sawEnd = true; break; }
+
+                    long size = ParseTarOctal(hdr, 124, 12);
+                    byte type = hdr[156];
+                    long padded = (size + 511) / 512 * 512;
+                    if (type == 'L')
+                    {
+                        if (padded > 4096) throw new InvalidDataException("tar long name too big");
+                        var nameBuf = new byte[(int)padded];
+                        if (ReadFully(gz, nameBuf, nameBuf.Length) != nameBuf.Length) throw new InvalidDataException("tar data truncated");
+                        longName = ReadTarString(nameBuf, 0, (int)size);
+                        continue;
+                    }
+
+                    string name = longName;
+                    longName = null;
+                    if (name == null)
+                    {
+                        name = ReadTarString(hdr, 0, 100);
+                        bool ustar = hdr[257] == 'u' && hdr[258] == 's' && hdr[259] == 't' && hdr[260] == 'a' && hdr[261] == 'r' && hdr[262] == 0;
+                        if (ustar && hdr[345] != 0) name = ReadTarString(hdr, 345, 155) + "/" + name;
+                    }
+                    if (name.StartsWith("./")) name = name.Substring(2);
+                    if ((type == '0' || type == 0) && size > 0) found.Add(name);
+
+                    if (SkipFully(gz, padded) != padded) throw new InvalidDataException("tar data truncated");
+                }
+            }
+            if (!sawEnd) throw new InvalidDataException("tar has no end-of-archive block (truncated)");
+            var missing = new List<string>();
+            foreach (string need in RequiredBackupFiles) if (!found.Contains(need)) missing.Add(need);
+            return missing.ToArray();
+        }
+
+        private static int ReadFully(Stream s, byte[] buf, int count)
+        {
+            int total = 0;
+            while (total < count)
+            {
+                int r = s.Read(buf, total, count - total);
+                if (r == 0) break;
+                total += r;
+            }
+            return total;
+        }
+
+        private static long SkipFully(Stream s, long count)
+        {
+            var junk = new byte[8192];
+            long total = 0;
+            while (total < count)
+            {
+                int r = s.Read(junk, 0, (int)Math.Min(junk.Length, count - total));
+                if (r == 0) break;
+                total += r;
+            }
+            return total;
+        }
+
+        private static long ParseTarOctal(byte[] b, int off, int len)
+        {
+            long v = 0;
+            for (int i = off; i < off + len; i++)
+            {
+                byte c = b[i];
+                if (c >= '0' && c <= '7') v = v * 8 + (c - '0');
+                else if (c == 0 || c == ' ') { if (v > 0) break; }
+                else throw new InvalidDataException("bad tar number field");
+            }
+            return v;
+        }
+
+        private static string ReadTarString(byte[] b, int off, int len)
+        {
+            int end = off;
+            while (end < off + len && b[end] != 0) end++;
+            return Encoding.UTF8.GetString(b, off, end - off);
+        }
+
         private Task<int> RunSshPipeToFileAsync(string ip, string script, string outFile, string remoteCmd)
+        {
+            return RunSshPipeToFileAsync(ip, Encoding.UTF8.GetBytes(script), outFile, remoteCmd);
+        }
+
+        private Task<int> RunSshPipeToFileAsync(string ip, byte[] stdinBytes, string outFile, string remoteCmd)
         {
             return Task.Run(() =>
             {
@@ -892,7 +1028,6 @@ namespace DS7SetupWizard
                         p.ErrorDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) Log(e.Data); };
                         p.Start();
                         p.BeginErrorReadLine();
-                        byte[] stdinBytes = Encoding.UTF8.GetBytes(script);
                         p.StandardInput.BaseStream.Write(stdinBytes, 0, stdinBytes.Length);
                         p.StandardInput.BaseStream.Flush();
                         p.StandardInput.Close();
@@ -915,8 +1050,7 @@ namespace DS7SetupWizard
         private async Task CheckHealthAsync()
         {
             if (_isBusy) return;
-            string ip = _txtIp.Text.Trim();
-            SetBusy(true, "Running vehicle health & status check (" + ip + ")...");
+            SetBusy(true, "Connecting to vehicle...");
             if (!_logOpen) ToggleLog();
             try
             {
@@ -924,20 +1058,35 @@ namespace DS7SetupWizard
                 if (!File.Exists(durumPath))
                 {
                     MessageBox.Show("nac\\durum.sh was not found.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    SetStatus("nac\\durum.sh was not found.");
                     return;
                 }
-                int rc = await RunCmdAsync("cmd.exe",
-                    string.Format("/c ssh {0} root@{1} \"sh -s\" < \"{2}\"", SshOpts(), ip, durumPath), _pkgRoot);
-                if (rc == 0)
+
+                string state = await ConnectNacAsync();
+                if (state == null) { ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection."); return; }
+                string ip = _txtIp.Text.Trim();
+                SetStatus("Running vehicle health & status check (" + ip + ")...");
+
+                // The script goes over stdin (no cmd.exe command line); its output is written to a temp file, then to the log.
+                string outFile = Path.GetTempFileName();
+                try
                 {
-                    _lblInstallMsg.Text = "Health check complete! Detailed summary is shown in the Technical Log below.";
-                    _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
-                    SetStatus("Health check complete (read-only).");
+                    int rc = await RunSshPipeToFileAsync(ip, File.ReadAllText(durumPath), outFile, "sh -s");
+                    if (rc == 0)
+                    {
+                        foreach (string line in File.ReadAllLines(outFile)) Log(line);
+                        _lblInstallMsg.Text = "Health check complete! Detailed summary is shown in the Technical Log below.";
+                        _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
+                        SetStatus("Health check complete (read-only).");
+                    }
+                    else
+                    {
+                        ShowInstallError("Health check failed (ssh code " + rc + "). Technical Log opened for details.");
+                    }
                 }
-                else
+                finally
                 {
-                    _lblInstallMsg.Text = "Could not connect to vehicle (" + ip + "). Check your OPEN-MY-NAC Wi-Fi connection.";
-                    _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
+                    try { File.Delete(outFile); } catch { }
                 }
             }
             finally
@@ -989,10 +1138,10 @@ namespace DS7SetupWizard
                 }
 
                 _lblInstallMsg.Text = "3/5 — Uploading package files to vehicle...";
-                if (await RunCmdAsync("ssh", string.Format("{0} root@{1} \"rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2\"", SshOpts(), ip), _pkgRoot) != 0 ||
-                    await RunCmdAsync("scp", string.Format("{0} -r nac root@{1}:/tmp/ds7v2/", SshOpts(), ip), _pkgRoot) != 0)
+                if (!await UploadNacPackageAsync(ip))
                 {
                     _lblInstallMsg.Text = "An error occurred while uploading files to the vehicle.";
+                    SetStatus("An error occurred while uploading files to the vehicle.");
                     _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
                     if (!_logOpen) ToggleLog();
                     return;
@@ -1012,6 +1161,7 @@ namespace DS7SetupWizard
                 else
                 {
                     _lblInstallMsg.Text = "An error occurred during installation. Technical Log opened for details.";
+                    SetStatus("Installation failed.");
                     _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
                     if (!_logOpen) ToggleLog();
                 }
@@ -1019,6 +1169,24 @@ namespace DS7SetupWizard
             finally
             {
                 SetBusy(false, _lblStatus.Text);
+            }
+        }
+
+        // Copies nac/ to the vehicle's /tmp/ds7v2. False if either step fails; the remote script must then not run.
+        private async Task<bool> UploadNacPackageAsync(string ip)
+        {
+            // The NAC has no scp and the old scp in Windows 10 cannot use sftp, so the folder goes as a tar like on the Mac. Full path: a GNU tar in PATH would read "C:" as a remote host.
+            string tar = Path.Combine(Environment.SystemDirectory, "tar.exe");
+            string tmp = Path.GetTempFileName();
+            try
+            {
+                if (await RunCmdAsync(tar, "-czf \"" + tmp + "\" nac", _pkgRoot) != 0) return false;
+                return await RunSshPipeToFileAsync(ip, File.ReadAllBytes(tmp), Path.GetTempPath() + "ds7-nac-out.txt",
+                    "rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2 && tar -xzf - -C /tmp/ds7v2") == 0;
+            }
+            finally
+            {
+                try { File.Delete(tmp); File.Delete(Path.GetTempPath() + "ds7-nac-out.txt"); } catch { }
             }
         }
 
@@ -1032,24 +1200,24 @@ namespace DS7SetupWizard
                 return;
             }
 
-            string ip = _txtIp.Text.Trim();
             string onlyArg = string.Join(",", codes);
             if (MessageBox.Show(
-                "The following selected modules will be removed from your vehicle (" + ip + ") and restored to factory defaults:\n\n" +
+                "The following selected modules will be removed from your vehicle (" + _txtIp.Text.Trim() + ") and restored to factory defaults:\n\n" +
                 string.Join("\n", GetSelectedModNames()) + "\n\nContinue?",
                 "Uninstall Selected Modules", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
 
-            SetBusy(true, "Uninstalling selected modules...");
+            SetBusy(true, "Connecting to vehicle...");
             _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(180, 83, 9));
             _lblInstallMsg.Text = "Uninstalling selected modules...";
             try
             {
-                if (await RunCmdAsync("ssh", string.Format("{0} root@{1} \"rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2\"", SshOpts(), ip), _pkgRoot) != 0 ||
-                    await RunCmdAsync("scp", string.Format("{0} -r nac root@{1}:/tmp/ds7v2/", SshOpts(), ip), _pkgRoot) != 0)
+                string state = await ConnectNacAsync();
+                if (state == null) { ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Nothing was changed on the vehicle."); return; }
+                string ip = _txtIp.Text.Trim();
+                SetStatus("Uninstalling selected modules...");
+                if (!await UploadNacPackageAsync(ip))
                 {
-                    _lblInstallMsg.Text = "Could not connect to vehicle (" + ip + "). Check your OPEN-MY-NAC Wi-Fi connection.";
-                    _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
-                    if (!_logOpen) ToggleLog();
+                    ShowInstallError("Could not upload files to the vehicle (" + ip + "). The uninstall was not started.");
                     return;
                 }
 
@@ -1063,9 +1231,8 @@ namespace DS7SetupWizard
                 }
                 else
                 {
-                    _lblInstallMsg.Text = "An error occurred during uninstall. Technical Log opened.";
-                    _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(185, 28, 28));
-                    if (!_logOpen) ToggleLog();
+                    MessageBox.Show("Uninstall failed (kaldir.sh returned code " + rc + ").\nSee the Technical Log for details.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ShowInstallError("An error occurred during uninstall. Technical Log opened.");
                 }
             }
             finally
@@ -1077,13 +1244,24 @@ namespace DS7SetupWizard
         private async Task RebootAsync()
         {
             if (_isBusy) return;
-            string ip = _txtIp.Text.Trim();
-            SetBusy(true, "Rebooting NAC unit...");
+            SetBusy(true, "Connecting to vehicle...");
             try
             {
-                await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot\"", SshOpts(), ip), _pkgRoot);
-                MessageBox.Show("Reboot command sent!\n\nOnce the screen turns off and restarts, unplug the ESP32-S3 board from USB and connect your phone.", "Complete", MessageBoxButton.OK, MessageBoxImage.Information);
-                SetStatus("Reboot command sent.");
+                string state = await ConnectNacAsync();
+                if (state == null) { ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Reboot was not sent."); return; }
+                string ip = _txtIp.Text.Trim();
+                SetStatus("Rebooting NAC unit...");
+                int rc = await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot\"", SshOpts(), ip), _pkgRoot);
+                // 255 (Windows OpenSSH: -1) = ssh connection dropped, which is normal when the unit reboots during the session.
+                if (rc == 0 || rc == 255 || rc == -1)
+                {
+                    MessageBox.Show("Reboot command sent!\n\nIf the screen does not restart within a minute, click 'Reboot Vehicle' again.\n\nOnce the screen turns off and restarts, unplug the ESP32-S3 board from USB and connect your phone.", "Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                    SetStatus("Reboot command sent.");
+                }
+                else
+                {
+                    ShowInstallError("Reboot failed (ssh code " + rc + "). Technical Log opened for details.");
+                }
             }
             finally
             {
@@ -1094,15 +1272,22 @@ namespace DS7SetupWizard
         private async Task UninstallAsync()
         {
             if (_isBusy) return;
-            string ip = _txtIp.Text.Trim();
-            if (MessageBox.Show("All DS 7 CarPlay & Cluster enhancements will be removed and the vehicle (" + ip + ") will be restored to 100% factory state.\n\nContinue?",
+            if (MessageBox.Show("All DS 7 CarPlay & Cluster enhancements will be removed and the vehicle (" + _txtIp.Text.Trim() + ") will be restored to 100% factory state.\n\nContinue?",
                 "Factory Reset", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
 
-            SetBusy(true, "Removing all enhancements...");
+            SetBusy(true, "Connecting to vehicle...");
             try
             {
-                await RunCmdAsync("ssh", string.Format("{0} root@{1} \"rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2\"", SshOpts(), ip), _pkgRoot);
-                await RunCmdAsync("scp", string.Format("{0} -r nac root@{1}:/tmp/ds7v2/", SshOpts(), ip), _pkgRoot);
+                string state = await ConnectNacAsync();
+                if (state == null) { ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Nothing was changed on the vehicle."); return; }
+                string ip = _txtIp.Text.Trim();
+                SetStatus("Removing all enhancements...");
+                if (!await UploadNacPackageAsync(ip))
+                {
+                    ShowInstallError("Could not upload files to the vehicle (" + ip + "). The factory reset was not started.");
+                    return;
+                }
+
                 int rc = await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sh /tmp/ds7v2/nac/kaldir.sh --no-reboot\"", SshOpts(), ip), _pkgRoot);
                 if (rc == 0)
                 {
@@ -1110,7 +1295,11 @@ namespace DS7SetupWizard
                         await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot\"", SshOpts(), ip), _pkgRoot);
                     SetStatus("Restored to factory state.");
                 }
-                else if (!_logOpen) ToggleLog();
+                else
+                {
+                    MessageBox.Show("Factory reset failed (kaldir.sh returned code " + rc + ").\nSee the Technical Log for details.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    ShowInstallError("Factory reset failed. Technical Log opened for details.");
+                }
             }
             finally
             {

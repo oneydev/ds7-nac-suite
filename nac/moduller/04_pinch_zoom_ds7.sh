@@ -225,6 +225,12 @@ case "$OP" in
             exit 0
         fi
         bak="$BACKUP_DIR/conn_DigitalIPodOut"
+        # Taninmayan dosyanin ustune yazma: arac yazilimi guncellenmis, eski yedek kalmis olabilir
+        if [ "$cur" != "$EXPECTED_DS7_SHA" ] && [ "$cur" != "$EXPECTED_508_SHA" ]; then
+            [ -f "$bak" ] && die "Dosya ne fabrika ne bizim yamamiz ($cur). Dokunulmadi; yedek: $bak"
+            say "Kurulu degil (bu surumun dosyasi farkli)."
+            exit 0
+        fi
         [ -f "$bak" ] || die "Yedek bulunamadi: $bak"
         [ "$(sha_of "$bak")" = "$EXPECTED_ORIG_SHA" ] || die "Yedek SHA-256 bozuk!"
 

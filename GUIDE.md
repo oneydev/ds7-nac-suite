@@ -9,7 +9,7 @@ This guide walks you through every step: verifying or upgrading your NAC Wave 4 
 ## 1. Prerequisites
 
 * **Vehicle:** 2018+ DS 7 Crossback with Continental **NAC Wave 4** head unit.
-* **Firmware:** **`44.07.33.32_NAC-r0`** (recommended — all Core + Extra features) or **`44.06.44.22_NAC-r0`** (Core features).
+* **Firmware:** **`44.07.33.32_NAC-r0`** (recommended — all Core + Extra features) or **`44.06.44.22`** (Core features).
 * **Hardware (one-time SSH enabler):** An **ESP32-S3** development board with **16 MB flash** + a **data-capable** USB cable (charge-only cables will not be detected).
 * **Computer:** Windows 10/11 (`.NET Framework 4.x` + OpenSSH built-in; Python 3 only needed for Step 2 ESP32 flashing) or macOS (Python 3 + OpenSSH built-in).
 
@@ -19,7 +19,7 @@ This guide walks you through every step: verifying or upgrading your NAC Wave 4 
 
 In your DS 7: **Settings → System Settings → System Configuration → View**.
 
-* If you see **`44.07.33.32_NAC-r0`** or **`44.06.44.22_NAC-r0`**, skip directly to [Step 2](#3-step-2--prepare-the-esp32-s3-board-one-time).
+* If you see **`44.07.33.32_NAC-r0`** or **`44.06.44.22`**, skip directly to [Step 2](#3-step-2--prepare-the-esp32-s3-board-one-time).
 * If you see **`42.x`** (e.g. `42.03.31.32_NAC-r0`), **`42.x` is not supported** and the installer will safely abort without touching any files. Upgrade to **`44.07.33.32_NAC-r0`** first:
 
 ### Manual USB Firmware Update (`44.07.33.32_NAC-r0`)
@@ -75,7 +75,7 @@ In your DS 7: **Settings → System Settings → System Configuration → View**
 ## 5. Step 4 — Install, Health Check, Backup & Factory Restore
 
 ### Selective Installation
-* Hover over any of the **10 modules** to read a live summary of what it does and which firmware versions it supports.
+* Hover over any of the **9 modules** to read a live summary of what it does and which firmware versions it supports.
 * Use the quick presets (**iPhone Recommended**, **Include Android**, **Clear**) or toggle individual checkboxes.
 * **Mandatory backups:** the wizard finds the car's IP, logs in over SSH and saves `DS7-Backup-1-CLEAN-….tar.gz` to your Desktop. If this backup fails, installation does not start. After installation it saves `DS7-Backup-2-MODDED-….tar.gz`. Keep both files.
 * Click **Install Selected Modules** (~1–2 minutes).
@@ -104,6 +104,6 @@ In your DS 7: **Settings → System Settings → System Configuration → View**
 | macOS says `"mac_wizard.command" cannot be opened` | Open **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**. |
 | Cluster map stutters or shows coloured blocks | Run `sh nac/kaldir.sh --only=smooth` on the NAC and reboot; the map goes back to the original decoder. |
 | Standby clock from an older version | It was removed in v2.0.4 because it never appeared on a real car. If you installed it, remove it with `sh nac/kaldir.sh --only=standby`. |
-| `42.x` firmware rejected by installer | By design: `nac_unchained` mods require `44.x` (`44.06.44.22_NAC-r0` or `44.07.33.32_NAC-r0`). Upgrade to `44.07.33.32_NAC-r0` using Step 1 first. |
+| `42.x` firmware rejected by installer | By design: `nac_unchained` mods require `44.x` (`44.06.44.22` or `44.07.33.32_NAC-r0`). Upgrade to `44.07.33.32_NAC-r0` using Step 1 first. |
 | "Version not compatible with hardware" during the firmware update | Check that the firmware file name starts with `MJBSU_` and that the `.key` file matches your UIN and UpdateID `001315031692686757`. |
 | Want to double-check everything after install | Run **Health Check** (`nac/durum.sh`) — it verifies mounts (`ro`), active daemons, and binary hashes in read-only mode. |

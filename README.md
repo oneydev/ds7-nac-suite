@@ -28,7 +28,7 @@ A clean, vehicle-verified, reversible enhancement suite for **2018+ DS 7 Crossba
 
 ## Key Features
 
-### Core Features (`44.07.33.32_NAC-r0` & `44.06.44.22_NAC-r0` / `44.x`)
+### Core Features (`44.07.33.32_NAC-r0` & `44.06.44.22` / `44.x`)
 | Module | Description |
 |---|---|
 | **True 12" Fullscreen CarPlay & Android Auto (`03`)** | Expands CarPlay & Android Auto to native DS 7 **`1760×720 @ x=80`** without overlapping the side HVAC touch panels. |
@@ -59,7 +59,7 @@ Check your current NAC version in the car: **Settings → System Settings → Sy
 | NAC Firmware Version | Status | What Gets Installed |
 |---|---|---|
 | **`44.07.33.32_NAC-r0`** | **Fully Supported** | All **Core + Extra** features (full suite) |
-| **`44.06.44.22_NAC-r0`** | **Supported (Core)** | All **Core** features automatically (`kur.sh` safely skips 44.07-only binaries) |
+| **`44.06.44.22`** | **Supported (Core)** | All **Core** features automatically (`kur.sh` safely skips 44.07-only binaries) |
 | **`42.x` and older** | **Not Supported** | Upgrade to **`44.07.33.32_NAC-r0`** first *(use the file whose name starts with `MJBSU_`)* — built-in UIN license downloader included in Step 1 of both wizards |
 
 ---
@@ -136,9 +136,10 @@ ds7-nac-suite/
 │   ├── kur.sh                     # Unified installer (44.07 & 44.06 aware)
 │   ├── kaldir.sh                  # Selective & full factory restorer
 │   ├── durum.sh                   # Read-only health check script
+│   ├── yedek.sh                   # Read-only backup script
 │   ├── cekirdek/                  # Core modules (01, 03, 05, 06, 07, 10)
 │   ├── ds7-ozel/                  # DS 7 cluster map, turn-by-turn & media bridge
-│   ├── moduller/                  # Extra modules (02, 04, 21, 22, 23)
+│   ├── moduller/                  # Extra modules (02, 04, 19, 21)
 │   └── lib/                       # Shared shell helpers
 ├── open-my-nac/                   # ESP32-S3 SSH enabler firmware & prebuilt bins
 ├── docs/

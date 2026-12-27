@@ -9,5 +9,5 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 1
 fi
 
-# caffeinate: yedek ve kurulum sirasinda Mac uykuya gecmesin
+# caffeinate: keeps the Mac awake during backup and installation
 exec caffeinate -i python3 "$PWD/wizard/mac_wizard.py"

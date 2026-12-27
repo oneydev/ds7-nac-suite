@@ -1,9 +1,9 @@
 #!/bin/bash
 # DS 7 Crossback (NAC Wave 4) — macOS One-Click Terminal Installer (v2.0) by ONEY
-set -e
+set -eo pipefail
 cd "$(dirname "$0")"
 
-SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4"
+SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4 -o BatchMode=yes"
 
 echo "================================================================"
 echo "  DS 7 CROSSBACK (NAC Wave 4) — INSTALLER v2.0 by ONEY (macOS)"
@@ -48,7 +48,8 @@ bash ./mac_backup_multimedia.command --label 1 || {
 }
 
 echo "[2/4] Uploading package to NAC..."
-COPYFILE_DISABLE=1 tar -czf - -C "$PWD" nac | ssh $SSH_OPTS root@"$NAC_IP" "rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2 && tar -xzf - -C /tmp/ds7v2"
+COPYFILE_DISABLE=1 tar -czf - -C "$PWD" nac | ssh $SSH_OPTS root@"$NAC_IP" "rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2 && tar -xzf - -C /tmp/ds7v2" ||
+    { echo "[ERROR] Could not upload the package. Installation was not started."; read -r -p "Press Enter to close..."; exit 1; }
 
 echo "[3/4] Running installer..."
 if ! ssh $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kur.sh $PHONE_ARG --no-reboot" </dev/null; then

@@ -1,9 +1,9 @@
 #!/bin/bash
 # DS 7 Crossback (NAC Wave 4) — Full Factory Restore by ONEY (macOS)
-set -e
+set -eo pipefail
 cd "$(dirname "$0")"
 
-SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4"
+SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4 -o BatchMode=yes"
 
 echo "================================================================"
 echo "  DS 7 CROSSBACK (NAC Wave 4) — FACTORY RESTORE by ONEY (macOS)"
@@ -28,8 +28,14 @@ if [ -z "$NAC_IP" ]; then
     exit 1
 fi
 
-COPYFILE_DISABLE=1 tar -czf - -C "$PWD" nac | ssh $SSH_OPTS root@"$NAC_IP" "rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2 && tar -xzf - -C /tmp/ds7v2"
-ssh -t $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kaldir.sh"
+COPYFILE_DISABLE=1 tar -czf - -C "$PWD" nac | ssh $SSH_OPTS root@"$NAC_IP" "rm -rf /tmp/ds7v2 && mkdir -p /tmp/ds7v2 && tar -xzf - -C /tmp/ds7v2" ||
+    { echo "[ERROR] Could not upload the package. Nothing was removed."; read -r -p "Press Enter to close..."; exit 1; }
+rc=0; ssh -t $SSH_OPTS root@"$NAC_IP" "sh /tmp/ds7v2/nac/kaldir.sh" || rc=$?
+case "$rc" in
+    0) echo "[OK] Factory restore complete." ;;
+    255) echo "[INFO] The connection closed. That is normal if you chose to reboot; otherwise run this again." ;;
+    *) echo "[ERROR] The restore did not finish. Send the complete text above." ;;
+esac
 
 echo ""
-read -r -p "Factory restore complete. Press Enter to close..."
+read -r -p "Press Enter to close..."

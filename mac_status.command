@@ -1,9 +1,9 @@
 #!/bin/bash
 # DS 7 Crossback (NAC Wave 4) — Read-Only Health & Status Check by ONEY (macOS)
-set -e
+set -eo pipefail
 cd "$(dirname "$0")"
 
-SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4"
+SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4 -o BatchMode=yes"
 
 NAC_IP=""
 for ip in $(printf '192.168.4.%s ' 4 3 2 5 6 7 8 9 10 11 12 13 14 15); do

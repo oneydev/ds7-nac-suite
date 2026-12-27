@@ -38,7 +38,7 @@ NL='
 '
 set -f; IFS=$NL
 set -- "$RAPOR" $(
-    find etc -type f 2>/dev/null | grep -vE 'shadow|passwd|wpa_supplicant|\.key$|_key$|/id_rsa'
+    { find etc -type f; find etc -type l; } 2>/dev/null | grep -vE 'shadow|passwd|wpa_supplicant|\.key$|_key$|/id_rsa'
     find "$UI" -type f 2>/dev/null | grep -E '\.(qml|js|ini|json)$'
     # modullerin dokundugu ya da surum icin baktigi dosyalar; eklenti klasoru anahtarsiz ve logsuz
     find opt/nac-unchained Data/mnt-wt/ds7_ekstra_backup -type f 2>/dev/null | grep -vE '/keys/|\.key$|\.log$'

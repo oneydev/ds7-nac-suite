@@ -7,7 +7,7 @@
 # mac_install.command calls this without prompts: --label 1 (before install) | --label 2 (after)
 # ============================================================================
 cd "$(dirname "$0")" || exit 1
-SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedAlgorithms=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -o BatchMode=yes -o ServerAliveInterval=5"
+SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -o BatchMode=yes -o ServerAliveInterval=5"
 STAGE=""; [ "${1:-}" = --label ] && STAGE="$2"
 finish() { [ -n "$STAGE" ] || read -r -p "Press Enter to close..."; exit "$1"; }
 
@@ -30,7 +30,7 @@ esac
 OUT="$HOME/Desktop/DS7-Backup-$NAME-$(date +%Y%m%d-%H%M%S).tar.gz"
 echo "[OK] $NAC_IP — taking the backup, this takes 1-2 minutes..."
 if ssh $SSH_OPTS root@"$NAC_IP" "sh -s" < nac/yedek.sh > "$OUT.part" && tar -tzf "$OUT.part" >/dev/null; then
-    mv "$OUT.part" "$OUT"
+    mv "$OUT.part" "$OUT" || { echo "[ERROR] Could not rename the backup; the file is here: $OUT.part"; finish 1; }
     echo "[DONE] $OUT ($(du -m "$OUT" | cut -f1) MB)"
     [ -n "$STAGE" ] || open -R "$OUT" 2>/dev/null
     finish 0

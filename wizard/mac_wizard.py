@@ -17,6 +17,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import tempfile
 import threading
 import time
@@ -29,16 +30,26 @@ from pathlib import Path
 PKG_ROOT = Path(__file__).resolve().parent.parent
 SSH_OPTS = [
     "-o", "HostKeyAlgorithms=+ssh-rsa",
-    "-o", "PubkeyAcceptedAlgorithms=+ssh-rsa",
+    "-o", "PubkeyAcceptedKeyTypes=+ssh-rsa",
     "-o", "StrictHostKeyChecking=accept-new",
     "-o", "ConnectTimeout=6",
+    "-o", "BatchMode=yes",
 ]
+
+MODS = {"03", "05", "06", "07", "10", "aa", "phonebtn", "pinch", "volume"}
+# Same as the ZORUNLU list in nac/yedek.sh
+REQUIRED = {
+    "usr/bin/conn_DigitalIPodOut", "usr/bin/conn_AndroidAutoProjection.out", "usr/bin/ExportController",
+    "usr/bin/ExportProtocol", "usr/lib/libiap.so", "usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0",
+    "usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0",
+}
 
 STATE_LOCK = threading.Lock()
 JOB = {
     "busy": False,
     "status": "Ready — Follow the steps in order.",
     "logs": [],
+    "seq": 0,          # total lines; the page refreshes even when logs is capped at 600
     "last_ok": None,
     "last_action": "",
     "ip": "",          # last NAC reached over SSH; the page updates its IP box from this
@@ -49,6 +60,7 @@ def append_log(line: str):
     ts = time.strftime("%H:%M:%S")
     with STATE_LOCK:
         JOB["logs"].append(f"[{ts}] {line}")
+        JOB["seq"] += 1
         if len(JOB["logs"]) > 600:
             JOB["logs"] = JOB["logs"][-600:]
 
@@ -207,23 +219,19 @@ def do_flash_esp(port: str) -> bool:
             return False
 
     esptool_cmd = None
-    if shutil.which("esptool.py"):
-        esptool_cmd = ["esptool.py"]
-    elif shutil.which("esptool"):
-        esptool_cmd = ["esptool"]
     # Homebrew Python refuses global pip installs (PEP 668), so esptool gets its own folder
     venv = Path.home() / ".ds7-nac-esptool"
     venv_py = str(venv / "bin" / "python3")
-    if not esptool_cmd:
-        for py in (sys.executable, venv_py):
-            if Path(py).exists() and subprocess.run([py, "-m", "esptool", "version"], capture_output=True).returncode == 0:
-                esptool_cmd = [py, "-m", "esptool"]
-                break
+    # An old esptool does not know watchdog_reset; then a newer one goes into our own folder
+    for cand in (["esptool.py"], ["esptool"], [sys.executable, "-m", "esptool"], [venv_py, "-m", "esptool"]):
+        if shutil.which(cand[0]) and subprocess.run([*cand, "--after", "watchdog_reset", "version"], capture_output=True).returncode == 0:
+            esptool_cmd = cand
+            break
 
     if not esptool_cmd:
         append_log("esptool is not installed — downloading it (first time only, needs internet)...")
         if (run_stream([sys.executable, "-m", "venv", "--clear", str(venv)]) == 0
-                and run_stream([venv_py, "-m", "pip", "install", "esptool>=4.7,<6"]) == 0):
+                and run_stream([venv_py, "-m", "pip", "install", "esptool>=4.9,<6"]) == 0):
             esptool_cmd = [venv_py, "-m", "esptool"]
         else:
             append_log("[ERROR] Could not install esptool. Check your internet connection and try again.")
@@ -236,14 +244,14 @@ def do_flash_esp(port: str) -> bool:
         "--port", port,
         "--baud", "460800",
         "--before", "default_reset",
-        "--after", "hard_reset",
+        "--after", "watchdog_reset",
         "write_flash", "-z",
         "--flash_mode", "dio",
         "--flash_freq", "80m",
         "--flash_size", "detect",
         "0x0", str(pre / "bootloader.bin"),
         "0x8000", str(pre / "partition-table.bin"),
-        "0x19000", str(pre / "ota_data_initial.bin"),
+        "0xf000", str(pre / "ota_data_initial.bin"),
         "0x20000", str(pre / "open-my-nac.bin"),
     ]
     rc = run_stream(cmd)
@@ -258,7 +266,7 @@ def ssh_to_file(ip: str, dst: Path, remote: str) -> int:
     """Runs nac/yedek.sh on the vehicle and writes its output to dst."""
     with open(PKG_ROOT / "nac" / "yedek.sh", "rb") as script, open(dst, "wb") as out:
         p = subprocess.run(
-            ["ssh", *SSH_OPTS, "-o", "BatchMode=yes", "-o", "ServerAliveInterval=5", f"root@{ip}", remote],
+            ["ssh", *SSH_OPTS, "-o", "ServerAliveInterval=5", f"root@{ip}", remote],
             stdin=script, stdout=out, stderr=subprocess.PIPE,
         )
     for ln in p.stderr.decode("utf-8", errors="replace").splitlines():
@@ -296,13 +304,18 @@ def take_backup(ip: str, label: str):
         if rc != 0:
             append_log(f"[ERROR] Backup did not finish (code {rc}).")
             return None
+        with tarfile.open(part, "r:gz") as tar:
+            names = {m.name for m in tar if m.size}
         with gzip.open(part) as gz:
             while gz.read(1 << 20):
                 pass
+        if REQUIRED - names:
+            append_log("[ERROR] Missing from the backup: " + ", ".join(sorted(REQUIRED - names)))
+            return None
         part.rename(final)
         append_log(f"[DONE] {final} ({final.stat().st_size / 1048576:.1f} MB)")
         return final
-    except (OSError, EOFError, zlib.error) as exc:
+    except (OSError, EOFError, zlib.error, tarfile.TarError) as exc:
         append_log(f"[ERROR] Backup is corrupt or could not be written: {exc}")
         return None
     finally:
@@ -336,6 +349,12 @@ def do_health(ip: str) -> bool:
         append_log("[ERROR] nac/durum.sh not found.")
         set_job(status="nac/durum.sh not found.")
         return False
+    set_job(status="Connecting to the vehicle...")
+    found = connect_nac(ip)
+    if not found:
+        set_job(status="Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection.")
+        return False
+    ip = found[0]
     rc = run_stream(["ssh", *SSH_OPTS, f"root@{ip}", "sh -s"], stdin_bytes=durum.read_bytes())
     if rc == 0:
         set_job(status="Health check completed (read-only).")
@@ -345,7 +364,7 @@ def do_health(ip: str) -> bool:
 
 
 def do_install(ip: str, mods: list) -> bool:
-    if not mods:
+    if not mods or set(mods) - MODS:
         set_job(status="Select at least one module to install.")
         return False
     set_job(status="1/5 — Connecting (finding the IP, verifying SSH login)...")
@@ -383,6 +402,15 @@ def do_install(ip: str, mods: list) -> bool:
 
 
 def do_uninstall(ip: str, mods: list, full: bool) -> bool:
+    if not full and (not mods or set(mods) - MODS):
+        set_job(status="Select at least one valid module to uninstall. Nothing was removed.")
+        return False
+    set_job(status="Connecting to the vehicle...")
+    found = connect_nac(ip)
+    if not found:
+        set_job(status="Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection.")
+        return False
+    ip = found[0]
     set_job(status="Uploading uninstall scripts to vehicle...")
     if not push_nac_folder(ip):
         set_job(status="File transfer failed.")
@@ -401,12 +429,22 @@ def do_uninstall(ip: str, mods: list, full: bool) -> bool:
 
 
 def do_reboot(ip: str) -> bool:
+    set_job(status="Connecting to the vehicle...")
+    found = connect_nac(ip)
+    if not found:
+        set_job(status="Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection.")
+        return False
+    ip = found[0]
     set_job(status="Rebooting NAC head unit...")
-    run_stream([
-        "ssh", *SSH_OPTS, f"root@{ip}",
+    rc = run_stream([
+        "ssh", *SSH_OPTS, "-o", "ServerAliveInterval=5", f"root@{ip}",
         "sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot",
     ])
-    set_job(status="Reboot command sent! You can unplug the ESP32 board once the screen restarts.")
+    # 255: the link drops while the unit goes down, expected (the login was just verified)
+    if rc not in (0, 255):
+        set_job(status="The reboot command failed (see Technical Log). Turn the ignition off and on instead.")
+        return False
+    set_job(status="Reboot command sent! If the screen does not restart within a minute, try again. Once it is back you can unplug the ESP32 board.")
     return True
 
 
@@ -522,7 +560,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <div class="grid2">
       <div class="box green">
         <h3>My version is 44.07.33.32 or 44.06.44.22</h3>
-        <p>You can proceed directly to installation. On <strong>44.07.33.32_NAC-r0</strong>, both Core and Extra modules are supported; on <strong>44.06.44.22_NAC-r0</strong>, Core modules (Fullscreen, 49 Hz, Cluster Map, Media) are installed automatically.</p>
+        <p>You can proceed directly to installation. On <strong>44.07.33.32_NAC-r0</strong>, both Core and Extra modules are supported; on <strong>44.06.44.22</strong>, Core modules (Fullscreen, 49 Hz, Cluster Map, Media) are installed automatically.</p>
         <div class="row"><button class="btn btn-green" onclick="goStep(1)">Start Setup →</button></div>
       </div>
       <div class="box">
@@ -847,11 +885,11 @@ async function poll(){
     updatePortWatcher();
     document.getElementById('spin').classList.toggle('show', s.busy);
     document.getElementById('lblStatus').textContent = s.status;
-    if(s.logs.length !== lastLogLen){
+    if(s.seq !== lastLogLen){
       const b = document.getElementById('logBox');
       b.value = s.logs.join('\n');
       b.scrollTop = b.scrollHeight;
-      lastLogLen = s.logs.length;
+      lastLogLen = s.seq;
     }
     if(!s.busy && s.last_ok !== null){
       if(s.last_action==='install' || s.last_action==='uninstall'){
@@ -863,7 +901,7 @@ async function poll(){
         const fm = document.getElementById('flashMsg');
         fm.className = 'msg ' + (s.last_ok ? 'ok' : 'err');
         fm.textContent = s.status;
-      } else if(s.last_action==='health' || s.last_action==='backup'){
+      } else if(s.last_action==='health' || s.last_action==='backup' || s.last_action==='reboot'){
         const im = document.getElementById('instMsg');
         im.className = 'msg ' + (s.last_ok ? 'ok' : 'err');
         im.textContent = s.status;
@@ -916,7 +954,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/api/open":
             rel = data.get("path", "")
             target = (PKG_ROOT / rel).resolve()
-            if str(target).startswith(str(PKG_ROOT.resolve())) and target.exists():
+            if PKG_ROOT in target.parents and target.exists():
                 if sys.platform == "darwin":
                     subprocess.Popen(["open", str(target)])
                 elif sys.platform == "win32":

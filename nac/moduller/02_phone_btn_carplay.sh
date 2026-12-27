@@ -138,6 +138,12 @@ case "$OP" in
             exit 0
         fi
         bak="$BACKUP_DIR/libPhoneHMILib.so.1.0.0"
+        # Taninmayan dosyanin ustune yazma: arac yazilimi guncellenmis, eski yedek kalmis olabilir
+        if [ "$cur" != "$EXPECTED_PATCH_SHA" ]; then
+            [ -f "$bak" ] && die "Dosya ne fabrika ne bizim yamamiz ($cur). Dokunulmadi; yedek: $bak"
+            say "Kurulu degil (bu surumun dosyasi farkli)."
+            exit 0
+        fi
         [ -f "$bak" ] || die "Yedek bulunamadi: $bak"
         [ "$(sha_of "$bak")" = "$EXPECTED_ORIG_SHA" ] || die "Yedek SHA-256 bozuk!"
 

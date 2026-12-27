@@ -21,7 +21,7 @@ body:
       description: Found in Settings → System Settings → System Configuration → View
       options:
         - 44.07.33.32_NAC-r0
-        - 44.06.44.22_NAC-r0
+        - 44.06.44.22
         - Other 44.x version
         - 42.x (older)
     validations:
