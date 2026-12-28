@@ -2,7 +2,7 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
-## [2.1] — Unreleased
+## [2.1] — 2026-12-28
 
 ### Added
 - **Update USB step in wizard Step 1 (Windows and macOS).** Cars on 44.06, 42.x or any version other than 44.07.33.32 are first updated to `44.07.33.32_NAC-r0`. The wizard checks the chosen USB drive (external, FAT32, enough free space), fills the UIN from the `instkey_` file, downloads and checks the firmware, extracts it to the USB root and writes the license into `license/`. **Only Download License** saves the `.key` to the Desktop.
