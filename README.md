@@ -33,7 +33,7 @@ You need a DS 7 Crossback on firmware **`44.07.33.32`**, a Windows PC or a Mac, 
 First time? Read [START-HERE.md](START-HERE.md). Older versions and checksums are on the [Releases](https://github.com/oneydev/ds7-nac-suite/releases) page.
 
 > [!IMPORTANT]
-> The Android Auto width fix, selective Factory Reset and update USB step in v2.1 were tested with a simulated NAC and copies of real vehicle files. They have not been confirmed on a car yet. See the [release notes](https://github.com/oneydev/ds7-nac-suite/releases/tag/v2.1).
+> The Android Auto picture fix in v2.1 has been confirmed on one DS 7 Crossback (photos below). Selective Factory Reset and the update USB step were only tested with a simulated NAC and copies of real vehicle files, not on a car yet. See the [release notes](https://github.com/oneydev/ds7-nac-suite/releases/tag/v2.1).
 
 ## On the car
 
@@ -42,12 +42,12 @@ First time? Read [START-HERE.md](START-HERE.md). Older versions and checksums ar
 | ![CarPlay map](docs/photos/carplay-12inch-fullscreen-map.jpg) | ![CarPlay music](docs/photos/carplay-12inch-fullscreen-music.jpg) |
 | **Cluster: full map** | **Cluster: music and map** |
 | ![Full map in the cluster](docs/photos/cluster-fullscreen-map.jpg) | ![Music and map in the cluster](docs/photos/cluster-diamond-media-nav.jpg) |
-| **Android Auto map** | **Android Auto map and music** |
-| ![Android Auto map](docs/photos/android-auto-fullscreen-map.jpg) | ![Android Auto map and music](docs/photos/android-auto-map-music.jpg) |
+| **Android Auto map** | **Android Auto music** |
+| ![Android Auto map](docs/photos/android-auto-fullscreen-map.jpg) | ![Android Auto music](docs/photos/android-auto-music.jpg) |
 | **Cluster map with Android Auto** | **Volume bar** |
 | ![Android Auto map in the cluster](docs/photos/android-auto-cluster-map.jpg) | ![Volume bar](docs/photos/volume-bar-real-car.jpg) |
 
-<sub>The Android Auto photos were taken before v2.1. The icons cut off at the screen edges are what v2.1 is meant to fix. Place names and mileage are blurred.</sub>
+<sub>The Android Auto photos were taken with v2.1 on a user's DS 7. Place names and mileage are blurred.</sub>
 
 ## Features
 

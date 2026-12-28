@@ -73,10 +73,10 @@ Bu araç hiçbir dosyayı değiştirmez; aktif modülleri, `/` ve `/mnt/mmc_ovip
 
 ## 6. Sık Sorulanlar
 * **Kadranda solda müzik, sağda harita nasıl açılır?** Bu, aracın kendi **Kişisel (Personal)** kadran görünümüdür; bir kez ayarlanır:
-  1. Dokunmatik ekranda **Ayarlar → Seçenekler (OPTIONS) → Gösterge paneli kişiselleştirme** bölümünü açın.
-  2. Sol alana **Medya**, sağ alana **Navigasyon** seçip onaylayın. Yalnız müzik isterseniz sağ alanı **Varsayılan** (boş) bırakın.
-  3. Direksiyonun solundaki tekerleği çevirip **Kişisel** görünümü seçin. Telefon bağlı, haritası açık olsun. Menü adları araç diline göre biraz değişebilir.
-* **Android Auto'da müzik hep haritayla yan yana mı açılıyor?** Yerleşime telefon, ekran genişliğine bakarak karar verir. v2.1 görüntüyü 1760 piksele indirdiği için müzik tek başına açılabilir (araçta henüz denenmedi). Yine yan yana kalırsa telefondaki Android Auto ayarlarından **Uygulamalar için hızlı denetimleri göster** seçeneğini kapatıp deneyin.
+  1. Dokunmatik ekranda **Ayarlar → SEÇENEKLER → Ön panel ayarları** bölümünü açın.
+  2. Sol alana **Medya**, sağ alana **Navigasyon** seçip onaylayın. Yalnız müzik isterseniz sağ alanı boş seçenekte (**Sıfırlama** / Varsayılan) bırakın.
+  3. Direksiyonun solundaki tekerleği çevirip **KİŞİSEL** (bazı araçlarda **Özel**) görünümü seçin. Telefon bağlı, haritası açık olsun. Menü adları araç diline göre biraz değişebilir.
+* **Android Auto'da müzik hep haritayla yan yana mı açılıyor?** Yerleşime telefon, ekran genişliğine bakarak karar verir. v2.1 görüntüyü 1760 piksele indirdiği için müzik tek başına açılabilir (bir DS 7'de doğrulandı). Yine yan yana kalırsa telefondaki Android Auto ayarlarından **Uygulamalar için hızlı denetimleri göster** seçeneğini kapatıp deneyin.
 * **Geri görüş kamerası neden bu pakette yok?** NAC kamera yamaları gece sürüşünde renk/kontrast taşması yapabildiği için aracın fabrika kamerasına hiç dokunulmamıştır.
 * **Bekleme saati (`22`):** v2.0.4'te paketten çıkarıldı, gerçek araçta ekranda görünmüyordu. Eski sürümle kurduysanız `sh nac/kaldir.sh --only=standby` kaldırır.
 * **Kadran haritasında takılma ya da renkli blok görürseniz:** `sh nac/kaldir.sh --only=smooth` haritayı eski yönteme döndürür.

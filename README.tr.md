@@ -33,7 +33,7 @@ Gerekenler: yazılımı **`44.07.33.32`** olan bir DS 7 Crossback, Windows bilgi
 İlk kez mi kuruyorsunuz? [Önce oku](docs/tr/ONCE-OKU.md) sayfasından başlayın. Eski sürümler [indirme sayfasında](https://github.com/oneydev/ds7-nac-suite/releases).
 
 > [!IMPORTANT]
-> v2.1'deki Android Auto genişlik düzeltmesi, seçmeli Fabrika Dönüşü ve güncelleme USB'si adımı, sahte bir NAC ve gerçek araç dosyalarının kopyalarıyla denendi. Henüz gerçek araçta doğrulanmadı. Ayrıntı: [sürüm notları](https://github.com/oneydev/ds7-nac-suite/releases/tag/v2.1).
+> v2.1'deki Android Auto görüntü düzeltmesi bir DS 7 Crossback'te doğrulandı (fotoğraflar aşağıda). Seçmeli Fabrika Dönüşü ve güncelleme USB'si adımı yalnız sahte bir NAC ve gerçek araç dosyalarının kopyalarıyla denendi, araçta henüz denenmedi. Ayrıntı: [sürüm notları](https://github.com/oneydev/ds7-nac-suite/releases/tag/v2.1).
 
 ## Araçta
 
@@ -42,12 +42,12 @@ Gerekenler: yazılımı **`44.07.33.32`** olan bir DS 7 Crossback, Windows bilgi
 | ![CarPlay harita](docs/photos/carplay-12inch-fullscreen-map.jpg) | ![CarPlay müzik](docs/photos/carplay-12inch-fullscreen-music.jpg) |
 | **Kadran: tam harita** | **Kadran: müzik ve harita** |
 | ![Kadranda tam harita](docs/photos/cluster-fullscreen-map.jpg) | ![Kadranda müzik ve harita](docs/photos/cluster-diamond-media-nav.jpg) |
-| **Android Auto harita** | **Android Auto harita ve müzik** |
-| ![Android Auto harita](docs/photos/android-auto-fullscreen-map.jpg) | ![Android Auto harita ve müzik](docs/photos/android-auto-map-music.jpg) |
+| **Android Auto harita** | **Android Auto müzik** |
+| ![Android Auto harita](docs/photos/android-auto-fullscreen-map.jpg) | ![Android Auto müzik](docs/photos/android-auto-music.jpg) |
 | **Android Auto ile kadran haritası** | **Ses çubuğu** |
 | ![Android Auto kadran haritası](docs/photos/android-auto-cluster-map.jpg) | ![Ses çubuğu](docs/photos/volume-bar-real-car.jpg) |
 
-<sub>Android Auto fotoğrafları v2.1'den önce çekildi. Ekran kenarlarında kesik görünen simgeler, v2.1'in düzeltmeyi amaçladığı sorundur. Yer adları ve kilometre bulanıklaştırıldı.</sub>
+<sub>Android Auto fotoğrafları bir kullanıcının DS 7'sinde v2.1 ile çekildi. Yer adları ve kilometre bulanıklaştırıldı.</sub>
 
 ## Özellikler
 
