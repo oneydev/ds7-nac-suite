@@ -2,6 +2,8 @@
 
 ![DS 7 Crossback NAC Suite](docs/banner.jpg)
 
+**English** · [Türkçe](https://github.com/oneydev/ds7-nac-suite/blob/main/README.tr.md)
+
 Mods for the **DS 7 Crossback (2018+)** with the Continental **NAC Wave 4** head unit, installed from Windows or macOS.
 
 [![Download v2.1](https://img.shields.io/badge/Download-v2.1%20%28Windows%20%2B%20macOS%29-9E7636?style=for-the-badge)](https://github.com/oneydev/ds7-nac-suite/releases/download/v2.1/DS7-NAC-Suite-v2.1-EN.zip)
@@ -22,7 +24,7 @@ Developed in Türkiye 🇹🇷 by **ONEY**
 
 You need a DS 7 Crossback on firmware **`44.07.33.32`**, a Windows PC or a Mac, and an **ESP32-S3** board (16 MB flash).
 
-1. **[Download DS7-NAC-Suite-v2.1-EN.zip](https://github.com/oneydev/ds7-nac-suite/releases/download/v2.1/DS7-NAC-Suite-v2.1-EN.zip)** and extract it. The same file is for Windows and macOS.
+1. **[Download DS7-NAC-Suite-v2.1-EN.zip](https://github.com/oneydev/ds7-nac-suite/releases/download/v2.1/DS7-NAC-Suite-v2.1-EN.zip)** and extract it. The same file is for Windows and macOS. A [Turkish version](https://github.com/oneydev/ds7-nac-suite/releases/download/v2.1/DS7-NAC-Suite-v2.1-TR.zip) is also available.
 2. Open the wizard:
    - **Windows:** double-click `DS7-Setup-Wizard.exe`
    - **macOS:** double-click `mac_wizard.command`. If macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**.
