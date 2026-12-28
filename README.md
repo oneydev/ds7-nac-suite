@@ -44,10 +44,12 @@ First time? Read [START-HERE.md](START-HERE.md). Older versions and checksums ar
 | ![Full map in the cluster](docs/photos/cluster-fullscreen-map.jpg) | ![Music and map in the cluster](docs/photos/cluster-diamond-media-nav.jpg) |
 | **Android Auto map** | **Android Auto music** |
 | ![Android Auto map](docs/photos/android-auto-fullscreen-map.jpg) | ![Android Auto music](docs/photos/android-auto-music.jpg) |
-| **Cluster map with Android Auto** | **Volume bar** |
-| ![Android Auto map in the cluster](docs/photos/android-auto-cluster-map.jpg) | ![Volume bar](docs/photos/volume-bar-real-car.jpg) |
+| **Cluster map with Android Auto** | **Cluster: music and map with Android Auto** |
+| ![Android Auto map in the cluster](docs/photos/android-auto-cluster-map.jpg) | ![Android Auto music and map in the cluster](docs/photos/android-auto-cluster-media-nav.jpg) |
+| **Volume bar** | |
+| ![Volume bar](docs/photos/volume-bar-real-car.jpg) | |
 
-<sub>The Android Auto photos were taken with v2.1 on a user's DS 7. Place names and mileage are blurred.</sub>
+<sub>The Android Auto photos were taken with v2.1 on a user's DS 7.</sub>
 
 ## Features
 

@@ -44,10 +44,12 @@ Gerekenler: yazılımı **`44.07.33.32`** olan bir DS 7 Crossback, Windows bilgi
 | ![Kadranda tam harita](docs/photos/cluster-fullscreen-map.jpg) | ![Kadranda müzik ve harita](docs/photos/cluster-diamond-media-nav.jpg) |
 | **Android Auto harita** | **Android Auto müzik** |
 | ![Android Auto harita](docs/photos/android-auto-fullscreen-map.jpg) | ![Android Auto müzik](docs/photos/android-auto-music.jpg) |
-| **Android Auto ile kadran haritası** | **Ses çubuğu** |
-| ![Android Auto kadran haritası](docs/photos/android-auto-cluster-map.jpg) | ![Ses çubuğu](docs/photos/volume-bar-real-car.jpg) |
+| **Android Auto ile kadran haritası** | **Android Auto ile kadran: müzik ve harita** |
+| ![Android Auto kadran haritası](docs/photos/android-auto-cluster-map.jpg) | ![Android Auto ile kadranda müzik ve harita](docs/photos/android-auto-cluster-media-nav.jpg) |
+| **Ses çubuğu** | |
+| ![Ses çubuğu](docs/photos/volume-bar-real-car.jpg) | |
 
-<sub>Android Auto fotoğrafları bir kullanıcının DS 7'sinde v2.1 ile çekildi. Yer adları ve kilometre bulanıklaştırıldı.</sub>
+<sub>Android Auto fotoğrafları bir kullanıcının DS 7'sinde v2.1 ile çekildi.</sub>
 
 ## Özellikler
 
