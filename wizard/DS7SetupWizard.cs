@@ -31,6 +31,258 @@ namespace DS7SetupWizard
         }
     }
 
+    // Update USB preparation (UI-independent; testable)
+    public static class UsbUpdate
+    {
+        public const string MediaVersion = "001315031692686757";
+        public const string FirmwareName = "MJBSU_ovip-int-firmware-version_001315031692686757.tar";
+        public const string ProdHost = "https://majestic-web.mpsa.com";
+        public const long FirmwareSize = 6312212480L;
+        public const long MinUsbFree = 6979321856L; // 6.5 GB
+
+        public static string LicenseUrl(string host, string uin)
+        {
+            return host + "/mjf00-web/rest/LicenseDownload?mediaVersion=" + MediaVersion + "&uin=" + uin;
+        }
+
+        public static string KeyFileName(string uin)
+        {
+            return "license_" + uin + "_" + MediaVersion + ".key";
+        }
+
+        public static string GbText(long bytes)
+        {
+            return (bytes / 1000000000.0).ToString("0.0");
+        }
+
+        // Drive rules (plain values): removable, FAT32, at least 6.5 GB free
+        public static string CheckDriveRules(bool removable, string format, long freeBytes)
+        {
+            if (!removable) return "The selected drive is not a removable USB. System or internal disks cannot be used.";
+            if (!string.Equals(format, "FAT32", StringComparison.OrdinalIgnoreCase))
+                return "The USB stick is not FAT32. Format it yourself as FAT32 (MBR); this erases everything on the stick.";
+            if (freeBytes < MinUsbFree) return "The USB stick needs at least 6.5 GB of free space.";
+            return null;
+        }
+
+        // Stop if the SWL folder holds anything except SWL/001315031692686757; user files are never touched
+        public static string CheckSwl(string usbRoot)
+        {
+            string swl = Path.Combine(usbRoot, "SWL");
+            if (File.Exists(Path.Combine(usbRoot, "UpdateInfo.xml")) && !Directory.Exists(Path.Combine(swl, MediaVersion)))
+                return "The USB stick already holds another update (UpdateInfo.xml). Please use an empty USB stick.";
+            if (!Directory.Exists(swl)) return null;
+            foreach (string p in Directory.GetFileSystemEntries(swl))
+            {
+                if (!string.Equals(Path.GetFileName(p), MediaVersion, StringComparison.OrdinalIgnoreCase))
+                    return "The USB stick's SWL folder contains other files. Please use an empty USB stick.";
+            }
+            return null;
+        }
+
+        // UIN from the instkey_<20 characters>... file in the stick root
+        public static string UinFromNames(IEnumerable<string> paths)
+        {
+            foreach (string p in paths)
+            {
+                Match m = Regex.Match(Path.GetFileName(p).ToUpperInvariant(), "^INSTKEY_([A-Z0-9]{20})");
+                if (m.Success) return m.Groups[1].Value;
+            }
+            return null;
+        }
+
+        // Response: plain text = the key file itself; JSON = {"file":..., "errorMsg":...}
+        public static byte[] ParseLicense(byte[] body, out string error)
+        {
+            error = null;
+            string t = body == null ? "" : Encoding.UTF8.GetString(body).Trim();
+            if (t.Length == 0) { error = "The license server returned an empty response."; return null; }
+            if (t.StartsWith("<", StringComparison.Ordinal) || t.IndexOf("<html", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                error = "The license server returned HTML; check the connection or the UIN.";
+                return null;
+            }
+            if (!t.StartsWith("{", StringComparison.Ordinal)) return body;
+            string err = JsonString(t, "errorMsg");
+            if (!string.IsNullOrEmpty(err)) { error = "The license server reported an error: " + err; return null; }
+            string file = JsonString(t, "file");
+            if (string.IsNullOrEmpty(file)) { error = "No license file exists for this UIN."; return null; }
+            return TryBase64(file) ?? Encoding.UTF8.GetBytes(file);
+        }
+
+        // Small JSON reader: "key":"value" (null gives null)
+        private static string JsonString(string json, string key)
+        {
+            Match m = Regex.Match(json, "\"" + key + "\"\\s*:\\s*(null|\"((?:[^\"\\\\]|\\\\.)*)\")");
+            if (!m.Success || !m.Groups[2].Success) return null;
+            try { return Regex.Unescape(m.Groups[2].Value); }
+            catch (ArgumentException) { return m.Groups[2].Value; }
+        }
+
+        private static byte[] TryBase64(string s)
+        {
+            string c = Regex.Replace(s, @"\s", "");
+            if (c.Length == 0 || c.Length % 4 != 0 || !Regex.IsMatch(c, @"^[A-Za-z0-9+/]*={0,2}$")) return null;
+            try { return Convert.FromBase64String(c); }
+            catch (FormatException) { return null; }
+        }
+
+        public static byte[] FetchLicense(string host, string uin, out string error)
+        {
+            error = null;
+            try
+            {
+                ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+                var req = (HttpWebRequest)WebRequest.Create(LicenseUrl(host, uin));
+                req.Timeout = 30000;
+                using (var resp = (HttpWebResponse)req.GetResponse())
+                using (var ms = new MemoryStream())
+                {
+                    resp.GetResponseStream().CopyTo(ms);
+                    return ParseLicense(ms.ToArray(), out error);
+                }
+            }
+            catch (WebException ex)
+            {
+                error = "Could not reach the license server: " + ex.Message;
+                return null;
+            }
+        }
+
+        public static long FileLen(string path)
+        {
+            return File.Exists(path) ? new FileInfo(path).Length : 0;
+        }
+
+        public static long FreeBytes(string dir)
+        {
+            return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dir))).AvailableFreeSpace;
+        }
+
+        // Resumable download with curl; success only when the size is exact
+        public static void Download(string url, string path, long size, Action<long> progress)
+        {
+            long have = FileLen(path);
+            if (have == size) return;
+            if (have > size) File.Delete(path); // our own download is corrupt; start over
+            string curl = Path.Combine(Environment.SystemDirectory, "curl.exe");
+            var psi = new ProcessStartInfo(curl, "-sS --fail --location --retry 3 -C - -o \"" + path + "\" \"" + url + "\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using (Process p = Process.Start(psi))
+            {
+                while (!p.WaitForExit(500)) progress(FileLen(path));
+                if (p.ExitCode != 0) throw new IOException("The firmware download failed (curl code " + p.ExitCode + ").");
+            }
+            if (FileLen(path) != size)
+            {
+                File.Delete(path);
+                throw new IOException("The downloaded firmware size does not match the expected size.");
+            }
+        }
+
+        private static int RunTool(string exe, string args, out string stdout)
+        {
+            var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+            using (Process p = Process.Start(psi))
+            {
+                stdout = p.StandardOutput.ReadToEnd();
+                p.WaitForExit();
+                return p.ExitCode;
+            }
+        }
+
+        // bsdtar -tv line: -rw-r--r--  0 user group  1234 Jan  1 12:00 path/file
+        public static Dictionary<string, long> ParseTarListing(string listing)
+        {
+            var d = new Dictionary<string, long>();
+            foreach (string line in listing.Split('\n'))
+            {
+                Match m = Regex.Match(line.TrimEnd('\r'), @"^-\S+\s+\S+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+\S+\s+(.+)$");
+                if (m.Success) d[m.Groups[2].Value] = long.Parse(m.Groups[1].Value);
+            }
+            return d;
+        }
+
+        public static string CompareSizes(Dictionary<string, long> expected, string root)
+        {
+            if (expected.Count == 0) return "The firmware archive listing is empty.";
+            foreach (var kv in expected)
+            {
+                string f = Path.Combine(root, kv.Key.Replace('/', '\\'));
+                if (!File.Exists(f)) return "File missing on the USB stick: " + kv.Key;
+                if (new FileInfo(f).Length != kv.Value) return "File size is wrong on the USB stick: " + kv.Key;
+            }
+            return null;
+        }
+
+        // Extracts with tar -xf into the stick root; every file size is compared with the archive listing
+        public static string Extract(string tarPath, string usbRoot)
+        {
+            string tar = Path.Combine(Environment.SystemDirectory, "tar.exe");
+            string output;
+            int rc = RunTool(tar, "-xf \"" + tarPath + "\" -C \"" + usbRoot + "\"", out output);
+            if (rc != 0) return "The firmware could not be extracted to the USB stick (tar code " + rc + ").";
+            rc = RunTool(tar, "-tvf \"" + tarPath + "\"", out output);
+            if (rc != 0) return "The firmware archive could not be read (tar code " + rc + ").";
+            return CompareSizes(ParseTarListing(output), usbRoot);
+        }
+
+        // Writes into USB/license/, then reads back and compares
+        public static string WriteLicense(string usbRoot, string fileName, byte[] key)
+        {
+            string dir = Path.Combine(usbRoot, "license");
+            Directory.CreateDirectory(dir);
+            string f = Path.Combine(dir, fileName);
+            File.WriteAllBytes(f, key);
+            byte[] back = File.ReadAllBytes(f);
+            bool same = back.Length == key.Length;
+            for (int i = 0; same && i < key.Length; i++) same = back[i] == key[i];
+            return same ? null : "The license could not be written to the USB stick (verification failed).";
+        }
+
+        // Whole flow: SWL check, license (first), firmware, extraction, license write. Returns null on success.
+        // The UIN and license content are never logged.
+        public static string Prepare(string host, string uin, string usbRoot, string downloadsDir, string desktopDir, long fwSize, Action<string> status, Action<string> log)
+        {
+            try
+            {
+                string err = CheckSwl(usbRoot);
+                if (err != null) return err;
+
+                status("Getting the license...");
+                byte[] key = FetchLicense(host, uin, out err);
+                if (key == null) return err;
+                string keyName = KeyFileName(uin);
+                File.WriteAllBytes(Path.Combine(desktopDir, keyName), key);
+                log("License file saved to the Desktop.");
+
+                string tar = Path.Combine(downloadsDir, FirmwareName);
+                long need = fwSize - FileLen(tar);
+                if (need > 0 && FreeBytes(downloadsDir) < need) return "Not enough free space in the Downloads drive for the firmware.";
+                Download(host + "/nas/eu/mjb00/PSA/mjbsu/" + FirmwareName, tar, fwSize,
+                    n => status("Downloading firmware: " + GbText(n) + " / " + GbText(fwSize) + " GB"));
+                log("Firmware downloaded and size verified.");
+
+                status("Extracting firmware to the USB stick (this can take several minutes)...");
+                err = Extract(tar, usbRoot);
+                if (err != null) return err;
+                log("Extracted to the USB stick; file sizes verified.");
+
+                err = WriteLicense(usbRoot, keyName, key);
+                if (err != null) return err;
+                log("License written to the USB stick and verified.");
+                return null;
+            }
+            catch (Exception ex)
+            {
+                return "Error: " + ex.Message;
+            }
+        }
+    }
+
     public class WizardController
     {
         private readonly string _pkgRoot;
@@ -57,6 +309,15 @@ namespace DS7SetupWizard
         private readonly TextBox _txtUin;
         private readonly TextBlock _lblUinMsg;
         private readonly Button _btnUinDownload;
+        private readonly ComboBox _cmbUsb;
+        private readonly Button _btnUsbRefresh;
+        private readonly Button _btnUsbPrepare;
+        private readonly TextBlock _lblUsbMsg;
+        private const string UsbDoneText = "Update USB is ready. In the car:\n" +
+            "1. Engine running, gear P, Start/Stop off; phone and dongle unplugged.\n" +
+            "2. Plug in the USB stick, confirm, wait 25-45 minutes. Do not switch off or unplug.\n" +
+            "3. The version must read 44.07.33.32_NAC-r0; come back here and click 'Start Setup'.\n" +
+            "Note: the update erases the navigation map.";
 
         // Step 1 (ESP32-S3)
         private readonly ComboBox _cmbPorts;
@@ -74,7 +335,7 @@ namespace DS7SetupWizard
         private readonly Button _btnPing;
         private readonly TextBlock _lblPingMsg;
 
-        // Step 3 (Install, Health Check & Selective Factory Reset — v2.0)
+        // Step 3 (Install, Health Check & Selective Factory Reset — v2.1)
         private readonly CheckBox _chkMod03;
         private readonly CheckBox _chkMod05;
         private readonly CheckBox _chkMod06;
@@ -132,6 +393,10 @@ namespace DS7SetupWizard
             _txtUin = (TextBox)_win.FindName("TxtUin");
             _lblUinMsg = (TextBlock)_win.FindName("LblUinMsg");
             _btnUinDownload = (Button)_win.FindName("BtnUinDownload");
+            _cmbUsb = (ComboBox)_win.FindName("CmbUsb");
+            _btnUsbRefresh = (Button)_win.FindName("BtnUsbRefresh");
+            _btnUsbPrepare = (Button)_win.FindName("BtnUsbPrepare");
+            _lblUsbMsg = (TextBlock)_win.FindName("LblUsbMsg");
 
             _cmbPorts = (ComboBox)_win.FindName("CmbPorts");
             _btnFlash = (Button)_win.FindName("BtnFlash");
@@ -204,17 +469,15 @@ namespace DS7SetupWizard
             ((Button)_win.FindName("BtnVersionOld")).Click += (s, e) =>
             {
                 _uinPanel.Visibility = _uinPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+                if (_uinPanel.Visibility == Visibility.Visible) RefreshUsbList();
             };
             ((Button)_win.FindName("BtnOpenNacPdf")).Click += (s, e) => OpenLocal(@"docs\NAC-44.07.33.32-Update-Guide.pdf");
             ((Button)_win.FindName("BtnOpenNacSite")).Click += (s, e) => Process.Start("https://majestic-web.mpsa.com/nas/eu/mjb00/PSA/mjbsu/MJBSU_ovip-int-firmware-version_001315031692686757.tar");
             _txtUin.TextChanged += (s, e) => ValidateUin();
-            _btnUinDownload.Click += (s, e) =>
-            {
-                string uin = _txtUin.Text.Trim().ToUpper();
-                string url = "https://majestic-web.mpsa.com/mjf00-web/rest/LicenseDownload?mediaVersion=001315031692686757&uin=" + uin;
-                Log("Opening 44.07.33.32 license download URL: " + url);
-                Process.Start(url);
-            };
+            _btnUinDownload.Click += async (s, e) => await LicenseOnlyAsync();
+            _btnUsbRefresh.Click += (s, e) => RefreshUsbList();
+            _cmbUsb.SelectionChanged += (s, e) => OnUsbSelected();
+            _btnUsbPrepare.Click += async (s, e) => await PrepareUsbAsync();
 
             // Step 1
             ((Button)_win.FindName("BtnRefreshPorts")).Click += async (s, e) => await RefreshPortsAsync(true);
@@ -390,18 +653,111 @@ namespace DS7SetupWizard
             }
             if (clean.Length == 20)
             {
-                _btnUinDownload.IsEnabled = true;
-                _lblUinMsg.Text = "20 characters verified — ready to download your license file.";
+                _lblUinMsg.Text = "20 characters verified.";
                 _lblUinMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
             }
             else
             {
-                _btnUinDownload.IsEnabled = false;
                 _lblUinMsg.Text = clean.Length == 0
                     ? "Enter the 20-character code after instkey_ on your USB drive (e.g., 0D0123456789ABCDEF01)"
                     : string.Format("{0}/20 characters entered.", clean.Length);
                 _lblUinMsg.Foreground = new SolidColorBrush(Color.FromRgb(100, 110, 125));
             }
+            UpdateUsbButtons();
+        }
+
+        private static string DesktopDir() { return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory); }
+        private static string DownloadsDir() { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"); }
+
+        private void ShowUsb(string msg, bool ok, bool reveal = false)
+        {
+            _win.Dispatcher.Invoke(() =>
+            {
+                _lblUsbMsg.Text = msg;
+                _lblUsbMsg.Foreground = new SolidColorBrush(ok ? Color.FromRgb(21, 128, 61) : Color.FromRgb(185, 28, 28));
+                if (reveal) { _lblUsbMsg.UpdateLayout(); _lblUsbMsg.BringIntoView(); }
+            });
+        }
+
+        private void UpdateUsbButtons()
+        {
+            bool uinOk = _txtUin.Text.Length == 20;
+            _btnUinDownload.IsEnabled = !_isBusy && uinOk;
+            var sel = _cmbUsb.SelectedItem as ComboBoxItem;
+            _btnUsbPrepare.IsEnabled = !_isBusy && uinOk && sel != null && sel.Tag != null;
+        }
+
+        private void RefreshUsbList()
+        {
+            var cur = _cmbUsb.SelectedItem as ComboBoxItem;
+            string keep = cur == null ? null : (string)cur.Tag;
+            _cmbUsb.Items.Clear();
+            foreach (DriveInfo d in DriveInfo.GetDrives())
+            {
+                if (!d.IsReady || d.DriveType != DriveType.Removable) continue;
+                var item = new ComboBoxItem();
+                item.Content = d.Name + "  " + d.VolumeLabel + "  (" + d.DriveFormat + ", " + UsbUpdate.GbText(d.TotalSize) + " GB)";
+                item.Tag = d.Name;
+                _cmbUsb.Items.Add(item);
+                if (d.Name == keep) _cmbUsb.SelectedItem = item;
+            }
+            if (_cmbUsb.SelectedItem == null && _cmbUsb.Items.Count > 0) _cmbUsb.SelectedIndex = 0;
+            if (_cmbUsb.Items.Count == 0)
+            {
+                _cmbUsb.Items.Add(new ComboBoxItem { Content = "No USB found" });
+                _cmbUsb.SelectedIndex = 0;
+                ShowUsb("No removable USB found. Insert the stick and click Refresh.", false);
+            }
+            OnUsbSelected();
+        }
+
+        private void OnUsbSelected()
+        {
+            var item = _cmbUsb.SelectedItem as ComboBoxItem;
+            if (item != null && item.Tag != null)
+            {
+                string uin = null;
+                try { uin = UsbUpdate.UinFromNames(Directory.GetFiles((string)item.Tag)); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                if (uin != null) _txtUin.Text = uin;
+            }
+            UpdateUsbButtons();
+        }
+
+        private async Task PrepareUsbAsync()
+        {
+            var item = _cmbUsb.SelectedItem as ComboBoxItem;
+            if (item == null || item.Tag == null || _isBusy) return;
+            string root = (string)item.Tag;
+            string uin = _txtUin.Text;
+            var di = new DriveInfo(root);
+            string err = di.IsReady
+                ? UsbUpdate.CheckDriveRules(di.DriveType == DriveType.Removable, di.DriveFormat, di.AvailableFreeSpace)
+                : "The USB stick is not ready; insert it and click Refresh.";
+            if (err != null) { ShowUsb(err, false, true); return; }
+
+            SetBusy(true, "Preparing the update USB...");
+            ShowUsb("Preparing the update USB...", true, true);
+            err = await Task.Run(() => UsbUpdate.Prepare(UsbUpdate.ProdHost, uin, root, DownloadsDir(), DesktopDir(),
+                UsbUpdate.FirmwareSize, m => ShowUsb(m, true), Log));
+            ShowUsb(err ?? UsbDoneText, err == null, true);
+            SetBusy(false, err == null ? "Update USB is ready." : "The update USB could not be prepared.");
+        }
+
+        private async Task LicenseOnlyAsync()
+        {
+            string uin = _txtUin.Text;
+            SetBusy(true, "Downloading license...");
+            string err = null;
+            byte[] key = await Task.Run(() => UsbUpdate.FetchLicense(UsbUpdate.ProdHost, uin, out err));
+            if (key != null)
+            {
+                File.WriteAllBytes(Path.Combine(DesktopDir(), UsbUpdate.KeyFileName(uin)), key);
+                ShowUsb("License file saved to the Desktop (.key).", true, true);
+            }
+            else ShowUsb(err, false, true);
+            SetBusy(false, _lblStatus.Text);
         }
 
         private sealed class PortScanResult
@@ -1112,7 +1468,8 @@ namespace DS7SetupWizard
                 "The following selected modules will be installed on your vehicle:\n\n" +
                 string.Join("\n", GetSelectedModNames()) + "\n\n" +
                 "A backup is saved to your Desktop before and after installation (mandatory, about 2–4 minutes in total).\n" +
-                "Proceed with installation?", "Confirm Installation (v2.0)", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                "The car screen restarts by itself when installation finishes.\n" +
+                "Proceed with installation?", "Confirm Installation (v2.1)", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (q != MessageBoxResult.Yes) return;
 
             SetBusy(true, "Starting installation...");
@@ -1153,10 +1510,8 @@ namespace DS7SetupWizard
                 {
                     _lblInstallMsg.Text = "5/5 — Taking the post-install backup (1–2 minutes)...";
                     bool postOk = await BackupAsync("2-MODDED") != null;
-                    _lblInstallMsg.Text = (postOk ? "Both backups are on your Desktop. " : "WARNING: the post-install backup failed, retry with 'Backup Multimedia'. ") + "Selected modules installed successfully! Click 'Reboot Vehicle' and unplug the ESP32 board once the screen restarts.";
-                    _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
                     _btnReboot.Visibility = Visibility.Visible;
-                    SetStatus("Installation completed successfully.");
+                    await RebootNacAsync(ip, (postOk ? "Both backups are on your Desktop. " : "WARNING: the post-install backup failed, retry with 'Backup Multimedia'. ") + "Selected modules installed successfully! ");
                 }
                 else
                 {
@@ -1203,7 +1558,7 @@ namespace DS7SetupWizard
             string onlyArg = string.Join(",", codes);
             if (MessageBox.Show(
                 "The following selected modules will be removed from your vehicle (" + _txtIp.Text.Trim() + ") and restored to factory defaults:\n\n" +
-                string.Join("\n", GetSelectedModNames()) + "\n\nContinue?",
+                string.Join("\n", GetSelectedModNames()) + "\n\nThe car screen restarts by itself when the removal is done. Continue?",
                 "Uninstall Selected Modules", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
 
             SetBusy(true, "Connecting to vehicle...");
@@ -1214,31 +1569,49 @@ namespace DS7SetupWizard
                 string state = await ConnectNacAsync();
                 if (state == null) { ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Nothing was changed on the vehicle."); return; }
                 string ip = _txtIp.Text.Trim();
-                SetStatus("Uninstalling selected modules...");
-                if (!await UploadNacPackageAsync(ip))
-                {
-                    ShowInstallError("Could not upload files to the vehicle (" + ip + "). The uninstall was not started.");
-                    return;
-                }
-
-                int rc = await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sh /tmp/ds7v2/nac/kaldir.sh --only={2} --no-reboot\"", SshOpts(), ip, onlyArg), _pkgRoot);
-                if (rc == 0)
-                {
-                    _lblInstallMsg.Text = "Selected modules restored to factory defaults! Click 'Reboot Vehicle' to apply changes.";
-                    _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
-                    _btnReboot.Visibility = Visibility.Visible;
-                    SetStatus("Selected modules uninstalled.");
-                }
-                else
-                {
-                    MessageBox.Show("Uninstall failed (kaldir.sh returned code " + rc + ").\nSee the Technical Log for details.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                    ShowInstallError("An error occurred during uninstall. Technical Log opened.");
-                }
+                await RemoveAndRebootAsync(ip, onlyArg);
             }
             finally
             {
                 SetBusy(false, _lblStatus.Text);
             }
+        }
+
+        // Sends the reboot, then verifies the unit's SSH port went down (90 s). Returns true on success.
+        private async Task<bool> RebootNacAsync(string ip, string prefix)
+        {
+            SetStatus("Rebooting NAC unit...");
+            _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(158, 118, 54));
+            _lblInstallMsg.Text = prefix + "Rebooting NAC...";
+            // ssh can hang while the NAC shuts down: do not wait for the command to end, watch the port at the same time.
+            var cmd = RunCmdAsync("ssh", string.Format("{0} -o ServerAliveInterval=5 root@{1} \"sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot\"", SshOpts(), ip), _pkgRoot);
+            await Task.WhenAny(cmd, Task.Delay(2000));
+            int fails = 0;
+            bool down = false;
+            for (int i = 0; i < 45 && !down; i++)
+            {
+                // 255 (Windows OpenSSH: -1) = ssh connection dropped, which is normal when the unit reboots during the session.
+                int rc = cmd.IsCompleted ? cmd.Result : 0;
+                if (rc != 0 && rc != 255 && rc != -1)
+                {
+                    ShowInstallError(prefix + "Reboot command failed (ssh code " + rc + "). Hold the car's phone button for 10 seconds.");
+                    return false;
+                }
+                await Task.Delay(2000);
+                bool up = await Task.Run(() => ProbeSshBanner(ip, 1500));
+                fails = up ? 0 : fails + 1;
+                down = fails >= 2;
+            }
+            if (!down)
+            {
+                ShowInstallError(prefix + "The unit did not restart. Hold the car's phone button for 10 seconds.");
+                return false;
+            }
+
+            _lblInstallMsg.Text = prefix + "The unit is restarting; when the screen is back unplug the ESP32 board and connect your phone.";
+            _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(21, 128, 61));
+            SetStatus("NAC restarted.");
+            return true;
         }
 
         private async Task RebootAsync()
@@ -1249,19 +1622,7 @@ namespace DS7SetupWizard
             {
                 string state = await ConnectNacAsync();
                 if (state == null) { ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Reboot was not sent."); return; }
-                string ip = _txtIp.Text.Trim();
-                SetStatus("Rebooting NAC unit...");
-                int rc = await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot\"", SshOpts(), ip), _pkgRoot);
-                // 255 (Windows OpenSSH: -1) = ssh connection dropped, which is normal when the unit reboots during the session.
-                if (rc == 0 || rc == 255 || rc == -1)
-                {
-                    MessageBox.Show("Reboot command sent!\n\nIf the screen does not restart within a minute, click 'Reboot Vehicle' again.\n\nOnce the screen turns off and restarts, unplug the ESP32-S3 board from USB and connect your phone.", "Complete", MessageBoxButton.OK, MessageBoxImage.Information);
-                    SetStatus("Reboot command sent.");
-                }
-                else
-                {
-                    ShowInstallError("Reboot failed (ssh code " + rc + "). Technical Log opened for details.");
-                }
+                await RebootNacAsync(_txtIp.Text.Trim(), "");
             }
             finally
             {
@@ -1269,42 +1630,166 @@ namespace DS7SetupWizard
             }
         }
 
+        // null: okunamadi
+        private async Task<List<string>> ReadInstalledAsync(string ip)
+        {
+            string durumPath = Path.Combine(_pkgRoot, @"nac\durum.sh");
+            if (!File.Exists(durumPath)) return null;
+            string outFile = Path.GetTempFileName();
+            try
+            {
+                if (await RunSshPipeToFileAsync(ip, File.ReadAllText(durumPath), outFile, "sh -s -- --kod") != 0) return null;
+                var installed = new List<string>();
+                int seen = 0;
+                foreach (string line in File.ReadAllLines(outFile))
+                {
+                    Match m = Regex.Match(line, @"^MOD (\w+) ([01])$");
+                    if (!m.Success) continue;
+                    seen++;
+                    if (m.Groups[2].Value == "1") installed.Add(m.Groups[1].Value);
+                }
+                return seen == 9 ? installed : null;
+            }
+            finally
+            {
+                try { File.Delete(outFile); } catch { }
+            }
+        }
+
+        // Secim Tag'e yazilir: "" = tumu, "03,pinch" = secilenler
+        private Window BuildResetDialog(ICollection<string> installed)
+        {
+            var panel = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
+            var dlg = new Window
+            {
+                Title = "Factory Reset", Width = 540, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+                Background = _win.Background, FontFamily = _win.FontFamily, Content = panel
+            };
+            Func<string, double, string, TextBlock> text = (t, size, color) => new TextBlock
+            {
+                Text = t, FontSize = size, Foreground = (Brush)new BrushConverter().ConvertFromString(color), TextWrapping = TextWrapping.Wrap
+            };
+            var head = text("Modules installed on the car", 16, "#161B26");
+            head.FontWeight = FontWeights.Bold;
+            panel.Children.Add(head);
+            var intro = text(installed.Count == 0 ? "No installed module was found. 'Remove All' can still clean up any leftovers. The car screen restarts by itself when the removal is done." : "Tick the ones you want to remove. The car screen restarts by itself when the removal is done.", 12.3, "#525B6C");
+            intro.Margin = new Thickness(0, 6, 0, 14);
+            panel.Children.Add(intro);
+
+            var all = new Button { Name = "BtnFabAll", Content = "Remove All", Style = (Style)_win.FindResource("OutlineBtn"), Foreground = (Brush)new BrushConverter().ConvertFromString("#B91C1C"), BorderBrush = (Brush)new BrushConverter().ConvertFromString("#F1C5C5") };
+            var sel = new Button { Name = "BtnFabSel", Content = "Remove Selected", Style = (Style)_win.FindResource("PrimaryBtn"), IsEnabled = false, Margin = new Thickness(8, 0, 0, 0) };
+            var cancel = new Button { Name = "BtnFabCancel", Content = "Cancel", Style = (Style)_win.FindResource("OutlineBtn"), IsCancel = true, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (var b in new[] { cancel, all, sel }) { b.Height = 38; b.Padding = new Thickness(18, 0, 18, 0); b.FontSize = 12.5; }
+
+            var boxes = new Dictionary<string, CheckBox>();
+            var why = text("Pinch-to-zoom depends on Fullscreen and Fast Touch, so it is removed with them.", 11.5, "#9E7636");
+            why.Margin = new Thickness(22, -4, 0, 10);
+            why.Visibility = Visibility.Collapsed;
+            string[] codes = { "03", "05", "06", "10", "07", "phonebtn", "pinch", "volume", "aa" };
+            CheckBox[] src = { _chkMod03, _chkMod05, _chkMod06, _chkMod10, _chkMod07, _chkPhoneBtn, _chkPinch, _chkVolume, _chkAA };
+            bool ownPinch = false;
+            RoutedEventHandler sync = (s, e) =>
+            {
+                CheckBox pinch;
+                if (boxes.TryGetValue("pinch", out pinch))
+                {
+                    bool dep = (boxes.ContainsKey("03") && boxes["03"].IsChecked == true) || (boxes.ContainsKey("05") && boxes["05"].IsChecked == true);
+                    if (dep && pinch.IsEnabled) { ownPinch = pinch.IsChecked == true; pinch.IsEnabled = false; pinch.IsChecked = true; }
+                    else if (!dep && !pinch.IsEnabled) { pinch.IsEnabled = true; pinch.IsChecked = ownPinch; }
+                    why.Visibility = dep ? Visibility.Visible : Visibility.Collapsed;
+                }
+                bool any = false;
+                foreach (var b in boxes.Values) any |= b.IsChecked == true;
+                sel.IsEnabled = any;
+            };
+            for (int i = 0; i < codes.Length; i++)
+            {
+                if (!installed.Contains(codes[i])) continue;
+                var box = new CheckBox { Name = "Fab" + codes[i], Content = src[i].Content, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = src[i].Foreground, Cursor = src[i].Cursor, Margin = new Thickness(0, 0, 0, 9) };
+                box.Checked += sync;
+                box.Unchecked += sync;
+                boxes[codes[i]] = box;
+                panel.Children.Add(box);
+                if (codes[i] == "pinch") panel.Children.Add(why);
+            }
+
+            var right = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            right.Children.Add(all);
+            if (installed.Count > 0) right.Children.Add(sel);
+            var bar = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+            bar.Children.Add(cancel);
+            bar.Children.Add(right);
+            panel.Children.Add(bar);
+
+            sel.Click += (s, e) =>
+            {
+                var ticked = new List<string>();
+                foreach (var kv in boxes) if (kv.Value.IsChecked == true) ticked.Add(kv.Key);
+                dlg.Tag = string.Join(",", ticked);
+                dlg.DialogResult = true;
+            };
+            all.Click += (s, e) =>
+            {
+                if (MessageBox.Show(dlg, "All DS 7 CarPlay & Cluster enhancements will be removed and the vehicle (" + _txtIp.Text.Trim() + ") will be restored to 100% factory state. The car screen restarts by itself.\n\nContinue?", "Factory Reset", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+                dlg.Tag = "";
+                dlg.DialogResult = true;
+            };
+            return dlg;
+        }
+
         private async Task UninstallAsync()
         {
             if (_isBusy) return;
-            if (MessageBox.Show("All DS 7 CarPlay & Cluster enhancements will be removed and the vehicle (" + _txtIp.Text.Trim() + ") will be restored to 100% factory state.\n\nContinue?",
-                "Factory Reset", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
-
             SetBusy(true, "Connecting to vehicle...");
             try
             {
                 string state = await ConnectNacAsync();
                 if (state == null) { ShowInstallError("Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Nothing was changed on the vehicle."); return; }
                 string ip = _txtIp.Text.Trim();
-                SetStatus("Removing all enhancements...");
-                if (!await UploadNacPackageAsync(ip))
+                SetStatus("Reading installed modules (read-only)...");
+                List<string> installed = await ReadInstalledAsync(ip);
+                if (installed == null)
                 {
-                    ShowInstallError("Could not upload files to the vehicle (" + ip + "). The factory reset was not started.");
+                    ShowInstallError("Could not read the installed modules. Nothing was changed on the vehicle.");
+                    MessageBox.Show("Could not read the installed modules. Nothing was changed on the vehicle.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                     return;
                 }
-
-                int rc = await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sh /tmp/ds7v2/nac/kaldir.sh --no-reboot\"", SshOpts(), ip), _pkgRoot);
-                if (rc == 0)
-                {
-                    if (MessageBox.Show("All enhancements have been removed. Reboot the NAC unit now?", "Factory Reset Complete", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
-                        await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot\"", SshOpts(), ip), _pkgRoot);
-                    SetStatus("Restored to factory state.");
-                }
-                else
-                {
-                    MessageBox.Show("Factory reset failed (kaldir.sh returned code " + rc + ").\nSee the Technical Log for details.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                    ShowInstallError("Factory reset failed. Technical Log opened for details.");
-                }
+                SetStatus("Choose the modules to remove.");
+                Window dlg = BuildResetDialog(installed);
+                dlg.Owner = _win;
+                if (dlg.ShowDialog() != true) { SetStatus("Cancelled. Nothing was changed on the vehicle."); return; }
+                await RemoveAndRebootAsync(ip, (string)dlg.Tag);
             }
             finally
             {
                 SetBusy(false, _lblStatus.Text);
             }
+        }
+
+        // only "" = tumu. Kaldirma basarisizsa yeniden baslatma gonderilmez.
+        private async Task RemoveAndRebootAsync(string ip, string only)
+        {
+            SetStatus("Removing modules...");
+            _lblInstallMsg.Foreground = new SolidColorBrush(Color.FromRgb(180, 83, 9));
+            _lblInstallMsg.Text = "Removing modules...";
+            if (!await UploadNacPackageAsync(ip))
+            {
+                ShowInstallError("Could not upload files to the vehicle (" + ip + "). The removal was not started.");
+                return;
+            }
+
+            string arg = only.Length == 0 ? "" : "--only=" + only + " ";
+            int rc = await RunCmdAsync("ssh", string.Format("{0} root@{1} \"sh /tmp/ds7v2/nac/kaldir.sh {2}--no-reboot\"", SshOpts(), ip, arg), _pkgRoot);
+            if (rc != 0)
+            {
+                MessageBox.Show("Removal failed (kaldir.sh returned code " + rc + ").\nSee the Technical Log for details.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                ShowInstallError("An error occurred during removal. Technical Log opened.");
+                return;
+            }
+            if (await RebootNacAsync(ip, only.Length == 0 ? "All enhancements have been removed. " : "Selected modules restored to factory defaults. "))
+                SetStatus(only.Length == 0 ? "Restored to factory state." : "Selected modules uninstalled.");
+            else _btnReboot.Visibility = Visibility.Visible;
         }
 
         private void OpenLocal(string rel)
@@ -1325,8 +1810,13 @@ namespace DS7SetupWizard
                 _btnPing.IsEnabled = !busy;
                 _btnInstall.IsEnabled = !busy;
                 _btnUninstallSel.IsEnabled = !busy;
+                ((Button)_win.FindName("BtnUninstallTop")).IsEnabled = !busy;
+                _btnReboot.IsEnabled = !busy;
                 _btnHealth.IsEnabled = !busy;
                 _btnBackupFullTop.IsEnabled = !busy;
+                _cmbUsb.IsEnabled = !busy;
+                _btnUsbRefresh.IsEnabled = !busy;
+                UpdateUsbButtons();
                 _btnBack.IsEnabled = !busy;
                 _btnNext.IsEnabled = !busy && (_step == 0 || _step < _maxUnlockedStep);
                 UpdatePortWatcher();
@@ -1391,7 +1881,7 @@ namespace DS7SetupWizard
             return @"
 <Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
         xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
-        Title='DS 7 Crossback — CarPlay, AA &amp; Cluster Setup Wizard v2.0 (by ONEY)'
+        Title='DS 7 Crossback — CarPlay, AA &amp; Cluster Setup Wizard v2.1 (by ONEY)'
         Width='980' Height='735' MinWidth='940' MinHeight='705'
         WindowStartupLocation='CenterScreen'
         Background='#F6F4EF' FontFamily='Segoe UI'>
@@ -1475,8 +1965,8 @@ namespace DS7SetupWizard
             <Polygon Points='16,8 24,16 16,24 8,16' Fill='#9E7636' Opacity='0.22'/>
           </Canvas>
           <StackPanel VerticalAlignment='Center'>
-            <TextBlock Text='DS 7 Crossback — Setup Wizard v2.0' FontSize='15.5' FontWeight='Bold' Foreground='#161B26' TextTrimming='CharacterEllipsis'/>
-            <TextBlock Text='By ONEY (Türkiye)  •  NAC Wave 4 (44.07 &amp; 44.06)' FontSize='11.2' Foreground='#6B7280' Margin='0,2,0,0' TextTrimming='CharacterEllipsis'/>
+            <TextBlock Text='DS 7 Crossback — Setup Wizard v2.1' FontSize='15.5' FontWeight='Bold' Foreground='#161B26' TextTrimming='CharacterEllipsis'/>
+            <TextBlock Text='By ONEY (Türkiye)  •  NAC Wave 4 (44.07.33.32)' FontSize='11.2' Foreground='#6B7280' Margin='0,2,0,0' TextTrimming='CharacterEllipsis'/>
           </StackPanel>
         </StackPanel>
         <StackPanel Grid.Column='1' Orientation='Horizontal' VerticalAlignment='Center'>
@@ -1559,11 +2049,12 @@ namespace DS7SetupWizard
     <Grid Margin='28,22'>
       <!-- PAGE 0: FIRMWARE CHECK -->
       <Grid x:Name='Page0'>
-        <Border Background='White' BorderBrush='#E6E1D6' BorderThickness='1' CornerRadius='14' Padding='28,24'>
+        <Border Background='White' BorderBrush='#E6E1D6' BorderThickness='1' CornerRadius='14' Padding='28,14,14,14'>
+          <ScrollViewer VerticalScrollBarVisibility='Auto' Padding='0,0,14,0'>
           <StackPanel>
             <TextBlock Text='Before You Begin: NAC Firmware Version' FontSize='18' FontWeight='Bold' Foreground='#161B26'/>
             <TextBlock Text='Check your firmware version on the car screen under Settings → System Settings → System Configuration → View.'
-                       Foreground='#525B6C' FontSize='13' TextWrapping='Wrap' Margin='0,6,0,20'/>
+                       Foreground='#525B6C' FontSize='13' TextWrapping='Wrap' Margin='0,4,0,10'/>
 
             <Grid>
               <Grid.ColumnDefinitions>
@@ -1573,46 +2064,63 @@ namespace DS7SetupWizard
               </Grid.ColumnDefinitions>
 
               <!-- Supported 44.x -->
-              <Border Grid.Column='0' Background='#F0FDF4' BorderBrush='#BBF7D0' BorderThickness='1.2' CornerRadius='12' Padding='20'>
+              <Border Grid.Column='0' Background='#F0FDF4' BorderBrush='#BBF7D0' BorderThickness='1.2' CornerRadius='12' Padding='20,12'>
                 <StackPanel>
-                  <TextBlock Text='My version is 44.07.33.32 or 44.06.44.22' FontSize='14.2' FontWeight='Bold' Foreground='#166534'/>
-                  <TextBlock Text='You can start right away. 44.07.33.32 supports the full suite; 44.06.44.22 automatically installs Core Features (Full Screen, 49 Hz, Cluster Map, Media).'
-                             Foreground='#15803D' FontSize='11.8' TextWrapping='Wrap' Margin='0,8,0,16'/>
+                  <TextBlock Text='My version is 44.07.33.32' FontSize='14.2' FontWeight='Bold' Foreground='#166534'/>
+                  <TextBlock Text='You can start right away. The full suite is installed.'
+                             Foreground='#15803D' FontSize='11.8' TextWrapping='Wrap' Margin='0,4,0,8'/>
                   <Button x:Name='BtnVersionOk' Content='Start Setup →' Style='{StaticResource PrimaryBtn}' Background='#15803D'/>
                 </StackPanel>
               </Border>
 
               <!-- Older 42.x -->
-              <Border Grid.Column='2' Background='#FDFBF7' BorderBrush='#E6DFD1' BorderThickness='1.2' CornerRadius='12' Padding='20'>
+              <Border Grid.Column='2' Background='#FDFBF7' BorderBrush='#E6DFD1' BorderThickness='1.2' CornerRadius='12' Padding='20,12'>
                 <StackPanel>
-                  <TextBlock Text='My version is older than 44 (42.x, etc.)' FontSize='14.2' FontWeight='Bold' Foreground='#161B26'/>
-                  <TextBlock Text='42.x firmware is not supported. Update to 44.07.33.32_NAC-r0 first; use the tools below to download the firmware (file name starts with MJBSU_) and your license file.'
-                             Foreground='#525B6C' FontSize='11.8' TextWrapping='Wrap' Margin='0,8,0,16'/>
+                  <TextBlock Text='My version is older (44.06, 42.x, etc.)' FontSize='14.2' FontWeight='Bold' Foreground='#161B26'/>
+                  <TextBlock Text='First update to 44.07.33.32; the wizard prepares the update USB stick for you.'
+                             Foreground='#525B6C' FontSize='11.8' TextWrapping='Wrap' Margin='0,4,0,8'/>
                   <StackPanel Orientation='Horizontal'>
                     <Button x:Name='BtnOpenNacPdf' Content='Update Guide' Style='{StaticResource OutlineBtn}' Margin='0,0,8,0'/>
-                    <Button x:Name='BtnVersionOld' Content='44.07.33.32 License Tool' Style='{StaticResource OutlineBtn}'/>
+                    <Button x:Name='BtnVersionOld' Content='Prepare Update USB' Style='{StaticResource OutlineBtn}'/>
                   </StackPanel>
                 </StackPanel>
               </Border>
             </Grid>
 
-            <!-- Collapsible UIN & Update Helper Box -->
-            <Border x:Name='UinPanel' Visibility='Collapsed' Background='#FBF8F1' BorderBrush='#E3D4B7' BorderThickness='1' CornerRadius='10' Padding='16' Margin='0,14,0,0'>
+            <!-- Collapsible update USB panel -->
+            <Border x:Name='UinPanel' Visibility='Collapsed' Background='#FBF8F1' BorderBrush='#E3D4B7' BorderThickness='1' CornerRadius='10' Padding='16,8' Margin='0,8,0,0'>
               <StackPanel>
                 <DockPanel>
-                  <TextBlock Text='44.07.33.32_NAC-r0 License Downloader (via UIN Code)' FontWeight='Bold' Foreground='#7C5B26' FontSize='13' VerticalAlignment='Center'/>
+                  <TextBlock Text='44.07.33.32_NAC-r0 Update USB' FontWeight='Bold' Foreground='#7C5B26' FontSize='13' VerticalAlignment='Center'/>
                   <Button x:Name='BtnOpenNacSite' Content='Download 44.07.33.32 Firmware' Style='{StaticResource GhostBtn}' HorizontalAlignment='Right' Foreground='#9E7636'/>
                 </DockPanel>
-                <TextBlock Text='Copy SWL + UpdateInfo.xml to a FAT32 (MBR) USB drive; place the downloaded .key file inside the license/ folder on the USB root and plug it into the car (or try without a license folder using a phone Wi-Fi Hotspot).'
-                           FontSize='11.3' Foreground='#525B6C' TextWrapping='Wrap' Margin='0,6,0,8'/>
-                <StackPanel Orientation='Horizontal' Margin='0,2,0,6'>
-                  <TextBox x:Name='TxtUin' Width='290' Height='34' FontFamily='Consolas' FontSize='13.5' FontWeight='Bold' VerticalContentAlignment='Center' Padding='10,0' MaxLength='20' BorderBrush='#D8CCB8'/>
-                  <Button x:Name='BtnUinDownload' Content='Download 44.07.33.32 License' Style='{StaticResource PrimaryBtn}' IsEnabled='False' Margin='10,0,0,0' Padding='16,6'/>
+                <TextBlock Text='1. In the car, System Configuration → View: export the information to an empty FAT32 (MBR) USB stick (16-32 GB), then plug it in here.'
+                           FontSize='11.3' Foreground='#525B6C' TextWrapping='Wrap' Margin='0,4,0,2'/>
+                <TextBlock Text='2. Select the USB drive. The UIN fills in from the instkey_ file; if not, type it by hand.'
+                           FontSize='11.3' Foreground='#525B6C' TextWrapping='Wrap' Margin='0,0,0,4'/>
+                <StackPanel Orientation='Horizontal' Margin='0,0,0,3'>
+                  <StackPanel>
+                  <TextBlock Text='USB drive' FontSize='11' Foreground='#525B6C' Margin='0,0,0,2'/>
+                  <ComboBox x:Name='CmbUsb' Width='330' Height='34' VerticalContentAlignment='Center' BorderBrush='#D8CCB8'/>
+                  </StackPanel>
+                  <Button x:Name='BtnUsbRefresh' Content='Refresh' Style='{StaticResource OutlineBtn}' Margin='8,0,0,0' VerticalAlignment='Bottom'/>
+                  <StackPanel Margin='10,0,0,0'>
+                  <TextBlock Text='UIN (20 characters)' FontSize='11' Foreground='#525B6C' Margin='0,0,0,2'/>
+                  <TextBox x:Name='TxtUin' Width='250' Height='34' FontFamily='Consolas' FontSize='13.5' FontWeight='Bold' VerticalContentAlignment='Center' Padding='10,0' MaxLength='20' BorderBrush='#D8CCB8'/>
+                  </StackPanel>
                 </StackPanel>
                 <TextBlock x:Name='LblUinMsg' Text='Enter the 20-character code after instkey_ on your USB drive (e.g., 0D0123456789ABCDEF01)' FontSize='11.2' Foreground='#64748B'/>
+                <TextBlock Text='3. Click &quot;Prepare USB&quot;: the firmware is downloaded and extracted, then the license is written.'
+                           FontSize='11.3' Foreground='#525B6C' TextWrapping='Wrap' Margin='0,4,0,4'/>
+                <StackPanel Orientation='Horizontal'>
+                  <Button x:Name='BtnUsbPrepare' Content='Prepare USB' Style='{StaticResource PrimaryBtn}' IsEnabled='False' Padding='16,6'/>
+                  <Button x:Name='BtnUinDownload' Content='Download License Only (.key, Desktop)' Style='{StaticResource OutlineBtn}' IsEnabled='False' Margin='10,0,0,0'/>
+                </StackPanel>
+                <TextBlock x:Name='LblUsbMsg' Text='' FontSize='12' TextWrapping='Wrap' Foreground='#334155' Margin='0,4,0,0'/>
               </StackPanel>
             </Border>
           </StackPanel>
+          </ScrollViewer>
         </Border>
       </Grid>
 

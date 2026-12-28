@@ -50,10 +50,11 @@ for f in "$HERE"/payload/*; do
                 fi
                 say "your $FEAT/config is from an older version - replacing it" ;;
             cfg)
-                if grep -q '^readFromFile=true' "$FEAT/cfg"; then
+                if sed 's/\r$//; s/^widthMargin=.*/widthMargin=0/' "$f" | cmp -s - "$FEAT/cfg"; then
+                    say "your $FEAT/cfg is the unchanged older one (1920 px) - replacing it"
+                elif grep -q '^readFromFile=true' "$FEAT/cfg"; then
                     say "keeping your existing $FEAT/cfg (use --reset to overwrite)"; continue
-                fi
-                say "your $FEAT/cfg has no readFromFile=true - replacing it" ;;
+                else say "your $FEAT/cfg has no readFromFile=true - replacing it"; fi ;;
         esac
     fi
     # into a file next to it, then swapped in: half a script must never run at the next boot

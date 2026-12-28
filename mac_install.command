@@ -1,12 +1,12 @@
 #!/bin/bash
-# DS 7 Crossback (NAC Wave 4) — macOS One-Click Terminal Installer (v2.0) by ONEY
+# DS 7 Crossback (NAC Wave 4) — macOS One-Click Terminal Installer (v2.1) by ONEY
 set -eo pipefail
 cd "$(dirname "$0")"
 
 SSH_OPTS="-o HostKeyAlgorithms=+ssh-rsa -o PubkeyAcceptedKeyTypes=+ssh-rsa -o StrictHostKeyChecking=accept-new -o ConnectTimeout=4 -o BatchMode=yes"
 
 echo "================================================================"
-echo "  DS 7 CROSSBACK (NAC Wave 4) — INSTALLER v2.0 by ONEY (macOS)"
+echo "  DS 7 CROSSBACK (NAC Wave 4) — INSTALLER v2.1 by ONEY (macOS)"
 echo "================================================================"
 echo "Note: Shift to P, open the Radio screen, and connect to OPEN-MY-NAC Wi-Fi."
 echo ""
@@ -62,6 +62,16 @@ echo "[4/4] Post-install backup..."
 bash ./mac_backup_multimedia.command --label 2 || echo "[WARNING] Post-install backup failed; retry with mac_backup_multimedia.command."
 
 echo ""
-read -r -p "Installation finished. Reboot the NAC now? [y/N] " rb
-case "$rb" in [yY]*) ssh $SSH_OPTS root@"$NAC_IP" "sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot" </dev/null || true ;; esac
+echo "[5/5] Restarting the NAC automatically..."
+ssh $SSH_OPTS -o ServerAliveInterval=5 root@"$NAC_IP" "sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot" </dev/null >/dev/null 2>&1 &
+restarted=0
+for i in $(seq 1 30); do
+    sleep 2
+    if ! ssh $SSH_OPTS root@"$NAC_IP" true </dev/null >/dev/null 2>&1; then restarted=1; break; fi
+done
+if [ "$restarted" = 1 ]; then
+    echo "[OK] The NAC restarted. When the screen is back, unplug the ESP32 board and connect your phone."
+else
+    echo "[WARNING] The NAC did not restart. Hold the car's phone button for 10 seconds."
+fi
 read -r -p "Press Enter to close..."

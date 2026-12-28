@@ -15,10 +15,14 @@
 #
 #  AA_CFG     /home/root/cfg (this feature's own file) - hidden Android Auto
 #             video config read by libAndroidAutoAppLogic, only with the line
-#             readFromFile=true: 1080p frame, phone draws 1920x720 in the middle.
-#  PATCH_AAP  /usr/bin/conn_AndroidAutoProjection.out, 2 instructions:
+#             readFromFile=true: 1080p frame, phone draws 1760x720 in the middle
+#             (DS7: 80 px free on each side, the slanted frame hides them; as CarPlay).
+#  PATCH_AAP  /usr/bin/conn_AndroidAutoProjection.out, 2 + 1 instructions:
 #             CGraphic::onSetVideoParams has no 1080p case; its default case
 #             crops the frame as if it were 800x480. Patched: 1920 / 1088.
+#             The third one: that default case leaves widthMargin out of the left edge
+#             of the picture on the screen (it would start at 0, stretched). Where it is
+#             not patched, widthMargin=0 is written: the whole 1920 px, as before.
 #  PATCH_HMI  /usr/lib/ovip/AAuto/libAAutoHMILib.so.1.0.0, 1 instruction:
 #             the picture was placed at x = 320. Patched: x = 0. Only together
 #             with PATCH_AAP: the stock picture, 1280 px wide, belongs at 320.
@@ -105,6 +109,9 @@ CPHL_ORIG=bd06652e40291c26467e8f513e542d6f; CPHL_NEW=e7ea046fce43f2811d5979957d6
 # HMIAdaptor::initialize: movne r6, #480 / add r1, r5, r6 / mov r0, r0 / mvn r0, #239
 # (stock: movne r6, #80 / rsb r1, r6, r5 / moveq r0, r6 / movne r0, #40) -> x = 80, 1760 px
 CPHL_SITES='146208:\036\156\240\023:\120\140\240\023 146212:\006\020\205\340:\005\020\146\340 146220:\000\000\240\341:\006\000\240\001 146224:\357\000\340\343:\050\000\240\023'
+# conn_AndroidAutoProjection.out, left edge: ldr r4, [sp, #0x39c] = widthMargin / 2 (stock: [sp, #0x248]);
+# its window and place are counted from AAP_WIN below, after the size is known
+AAP2_ORIG=3b83ddf8e808c75efafc42c832a370fa; AAP2_NEW=83f9fae62558e477d9e53be9c8a8d73a
 # firmware 44.06.44.22 (18.12): the same original and new instructions at other places of files of
 # other sizes - each file's row is chosen by its size; bin_state checks size and window again, so a
 # file of neither size stays "other". libCarPlayHMILib is the same there, and so is the window of
@@ -130,6 +137,7 @@ if [ "$(wc -c < "$CPAL" 2>/dev/null | tr -d ' ')" = 1374060 ]; then
     CPAL_W3=615732; CPAL_O3=c9473527f57b887c25008017d9cb5bf0; CPAL_N3=7f8244e66534286f420453c400786acb
     CPAL_S3='615744:\341\200\240\343:\231\200\240\343'
 fi
+AAP2_WIN=$((AAP_WIN + 60)); AAP2_SITES="$((AAP_WIN + 68)):\\234\\103\\235\\345:\\110\\102\\235\\345"
 CPMARK=$D/carplay-on           # "the CarPlay part is applied" - read by the watcher at its start
 
 # version 2 / early version 3 leftovers (undone line by line, always)
@@ -302,6 +310,7 @@ if [ "$1" = "--status" ]; then
     if [ ! -f "$CFG" ]; then c=none; elif grep -q '^nacu=' "$CFG"; then c="ours"; else c="foreign (not from NAC UNCHAINED)"; fi
     echo "  /home/root/cfg: $c"
     echo "  conn_AndroidAutoProjection.out: $(bin_state "$AAP" $AAP_SIZE $AAP_WIN $AAP_ORIG $AAP_NEW)"
+    echo "  conn_AndroidAutoProjection.out, left edge: $(bin_state "$AAP" $AAP_SIZE $AAP2_WIN $AAP2_ORIG $AAP2_NEW)"
     echo "  libAAutoHMILib.so.1.0.0: $(bin_state "$HMIL" $HMIL_SIZE $HMIL_WIN $HMIL_ORIG $HMIL_NEW)"
     n=0; k=0
     for f in $SB_FILES; do
@@ -351,6 +360,13 @@ done
 
 # ---- 1. Android Auto: the two programs (first: the rest depends on them) ----------------
 bin_apply "$PATCH_AAP" "$AAP" $AAP_SIZE $AAP_WIN $AAP_ORIG $AAP_NEW "$AAP_SITES"
+# the left edge: only next to the patch above; without it cfg gets widthMargin=0 (cfg_text)
+aap2_state() { bin_state "$AAP" $AAP_SIZE $AAP2_WIN $AAP2_ORIG $AAP2_NEW; }
+AAP2_WANT=0; [ "$(bin_state "$AAP" $AAP_SIZE $AAP_WIN $AAP_ORIG $AAP_NEW)" = patched ] && AAP2_WANT=1
+case "$(aap2_state)" in original|patched) bin_apply $AAP2_WANT "$AAP" $AAP_SIZE $AAP2_WIN $AAP2_ORIG $AAP2_NEW "$AAP2_SITES" "left edge" ;; esac
+WM=keep; if [ "$(aap2_state)" != patched ]; then
+    WM=0; [ "$AAP2_WANT" = 1 ] && say "left edge of the picture not patched - widthMargin=0, Android Auto uses all 1920 px"
+fi
 
 # The whole screen or all stock, nothing between - the service, x = 0 and cfg only together:
 # - without the patched service the 1080p picture is cut to an 800x120 strip, and x = 0 is wrong
@@ -373,7 +389,7 @@ fi
 
 # ---- 2. /home/root/cfg (this feature's own file; only key=value lines) ----------------
 cfg_text() {   # the key=value lines of ./cfg, always with our line nacu= (it tells our file from a foreign one: the undo looks for it)
-    awk '{ gsub(/\r/, "") } /=/ { print } /^nacu=/ { n = 1 } END { if (!n) print "nacu=fullscreen" }' "$D/cfg"
+    awk -v wm="$WM" '{ gsub(/\r/, "") } wm == "0" { sub(/^widthMargin=.*/, "widthMargin=0") } /=/ { print } /^nacu=/ { n = 1 } END { if (!n) print "nacu=fullscreen" }' "$D/cfg"
 }
 cfg_put() {    # non-zero = no cfg of ours is there; whatever could not be done is said
     cfg_text | cmp -s - "$CFG" 2>/dev/null && grep -q '^readFromFile=true$' "$CFG" && return 0

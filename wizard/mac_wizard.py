@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-DS 7 Crossback — macOS Visual Setup Wizard v2.0 (Zero Dependencies)
+DS 7 Crossback — macOS Visual Setup Wizard v2.1 (Zero Dependencies)
 Uses only the Python 3 standard library and opens a clean 4-step DS 7 web UI in your browser.
 Full feature parity with the Windows Setup Wizard (DS7-Setup-Wizard.exe):
   1) Firmware Version Check + 44.07.33.32_NAC-r0 Update Guide / Firmware & UIN License Downloader
@@ -8,11 +8,14 @@ Full feature parity with the Windows Setup Wizard (DS7-Setup-Wizard.exe):
   3) OPEN-MY-NAC Automatic IP Discovery & Connection Test
   4) Selective Install, One-Click Health Check, Selective/Full Factory Reset & Reboot
 """
+import base64
 import glob
 import gzip
 import json
 import os
+import plistlib
 import queue
+import re
 import shutil
 import socket
 import subprocess
@@ -22,6 +25,7 @@ import tempfile
 import threading
 import time
 import urllib.parse
+import urllib.request
 import webbrowser
 import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -43,6 +47,18 @@ REQUIRED = {
     "usr/bin/ExportProtocol", "usr/lib/libiap.so", "usr/lib/ovip/Conn/libCarPlayAL.so.1.0.0",
     "usr/share/ovip/CarPlayHMILib/libCarPlayHMILib.so.1.0.0",
 }
+
+# USB update (44.07.33.32). Tests monkeypatch these; not reachable from the UI.
+LICENSE_BASE = "https://majestic-web.mpsa.com/mjf00-web/rest/LicenseDownload"
+FW_URL = "https://majestic-web.mpsa.com/nas/eu/mjb00/PSA/mjbsu/MJBSU_ovip-int-firmware-version_001315031692686757.tar"
+FW_NAME = "MJBSU_ovip-int-firmware-version_001315031692686757.tar"
+FW_SIZE = 6312212480
+SWL_ID = "001315031692686757"
+MIN_FREE_STICK = int(6.5 * 1024 ** 3)
+VOLUMES = Path("/Volumes")
+CURL_BIN = "/usr/bin/curl"
+TAR_BIN = "/usr/bin/tar"
+UIN_RE = re.compile(r"[0-9A-Z]{20}")
 
 STATE_LOCK = threading.Lock()
 JOB = {
@@ -395,10 +411,30 @@ def do_install(ip: str, mods: list) -> bool:
         set_job(status="5/5 — Taking the post-install backup (1–2 minutes)...")
         note = ("Both backups are on your Desktop. " if take_backup(ip, "2-MODDED")
                 else "WARNING: the post-install backup failed, retry with 'Backup Multimedia'. ")
-        set_job(status=note + "Installation completed successfully! Click 'Reboot Vehicle' to apply.")
+        reboot_nac(ip, note + "Installation completed successfully! ")
         return True
     set_job(status="An error occurred during installation (see Technical Log).")
     return False
+
+
+def list_installed(ip: str):
+    """Araçtaki kurulu modül kodları (salt-okunur). Dönüş: (kodlar, "") ya da (None, hata)."""
+    set_job(status="Connecting to the vehicle...")
+    found = connect_nac(ip)
+    if not found:
+        return None, "Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection. Nothing was changed on the vehicle."
+    set_job(status="Reading installed modules (read-only)...")
+    try:
+        p = subprocess.run(["ssh", *SSH_OPTS, f"root@{found[0]}", "sh -s -- --kod"],
+                           input=(PKG_ROOT / "nac" / "durum.sh").read_bytes(), capture_output=True, timeout=90)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        append_log(f"[HATA] {exc}")
+        return None, "Could not read the installed modules. Nothing was changed on the vehicle."
+    got = dict(re.findall(r"^MOD (\w+) ([01])\r?$", p.stdout.decode("utf-8", errors="replace"), re.M))
+    if p.returncode != 0 or set(got) != MODS:
+        append_log(p.stderr.decode("utf-8", errors="replace").strip())
+        return None, "Could not read the installed modules. Nothing was changed on the vehicle."
+    return [c for c in ("03", "05", "06", "10", "07", "phonebtn", "pinch", "volume", "aa") if got[c] == "1"], ""
 
 
 def do_uninstall(ip: str, mods: list, full: bool) -> bool:
@@ -422,9 +458,34 @@ def do_uninstall(ip: str, mods: list, full: bool) -> bool:
         f"sh /tmp/ds7v2/nac/kaldir.sh {arg} --no-reboot",
     ])
     if rc == 0:
-        set_job(status="Factory restore completed! Reboot the vehicle to apply changes.")
+        reboot_nac(ip, "All enhancements have been removed. " if full else "Selected modules restored to factory defaults. ")
         return True
     set_job(status="An error occurred during uninstall (see Technical Log).")
+    return False
+
+
+def reboot_nac(ip: str, note: str = "") -> bool:
+    set_job(status=note + "Rebooting NAC...")
+    # ssh can hang while the NAC shuts down: run it in the background and watch the port at the same time
+    rc = []
+    cmd = threading.Thread(target=lambda: rc.append(run_stream([
+        "ssh", *SSH_OPTS, "-o", "ServerAliveInterval=5", f"root@{ip}",
+        "sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot",
+    ])), daemon=True)
+    cmd.start()
+    cmd.join(2)
+    fails = 0
+    for _ in range(45):  # en fazla 90 sn
+        # 255: araç kapanırken bağlantı kopar, beklenen durum
+        if rc and rc[0] not in (0, 255):
+            set_job(status=note + "Reboot command failed. Hold the car's phone button for 10 seconds.")
+            return False
+        time.sleep(2)
+        fails = 0 if _probe_ssh_banner(ip, 1.5) else fails + 1
+        if fails >= 2:  # SSH portu kapandı: ünite yeniden başlıyor
+            set_job(status=note + "The unit is restarting; when the screen is back unplug the ESP32 board and connect your phone.")
+            return True
+    set_job(status=note + "The unit did not restart. Hold the car's phone button for 10 seconds.")
     return False
 
 
@@ -435,16 +496,233 @@ def do_reboot(ip: str) -> bool:
         set_job(status="Could not log in to the vehicle over SSH. Check your OPEN-MY-NAC Wi-Fi connection.")
         return False
     ip = found[0]
-    set_job(status="Rebooting NAC head unit...")
-    rc = run_stream([
-        "ssh", *SSH_OPTS, "-o", "ServerAliveInterval=5", f"root@{ip}",
-        "sync; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/run/dbus/system_bus_socket; /sbin/reboot",
-    ])
-    # 255: the link drops while the unit goes down, expected (the login was just verified)
-    if rc not in (0, 255):
-        set_job(status="The reboot command failed (see Technical Log). Turn the ignition off and on instead.")
+    return reboot_nac(ip)
+
+
+class UsbError(Exception):
+    pass
+
+
+def gb(n: int) -> str:
+    return f"{n / 1024 ** 3:.1f}"
+
+
+def volume_info(path: Path) -> dict:
+    out = subprocess.run(["diskutil", "info", "-plist", str(path)], capture_output=True, timeout=20).stdout
+    try:
+        return plistlib.loads(out)
+    except Exception:
+        return {}
+
+
+def usb_candidate(path: Path):
+    """Non-internal removable/USB volume -> diskutil info; otherwise None."""
+    info = volume_info(path)
+    if info.get("Internal") is not False or str(info.get("MountPoint", "")) != str(path):
+        return None
+    if not (info.get("RemovableMedia") or info.get("Ejectable") or info.get("BusProtocol") == "USB"):
+        return None
+    return info
+
+
+def list_usb_volumes() -> list:
+    found = []
+    if not VOLUMES.is_dir():
+        return found
+    for p in sorted(VOLUMES.iterdir()):
+        if p.is_symlink() or not p.is_dir():
+            continue
+        info = usb_candidate(p)
+        if info:
+            found.append({"path": str(p), "name": str(info.get("VolumeName") or p.name),
+                          "fs": str(info.get("FilesystemName") or info.get("FilesystemType") or "")})
+    return found
+
+
+def validate_mount(raw) -> Path:
+    """Path must sit directly under /Volumes and be an external/USB volume; the browser value is never trusted."""
+    if not isinstance(raw, str) or not raw:
+        raise UsbError("No USB drive selected.")
+    p = Path(raw)
+    if p.parent != VOLUMES or p.name in ("", ".", "..") or p.is_symlink() or not p.is_dir():
+        raise UsbError("The selected item is not a USB drive under /Volumes. Stopped.")
+    if usb_candidate(p) is None:
+        raise UsbError("The selected drive is internal or not removable USB. Stopped.")
+    return p
+
+
+def validate_stick(raw) -> Path:
+    p = validate_mount(raw)
+    info = volume_info(p)
+    fs_text = f"{info.get('FilesystemName', '')} {info.get('FilesystemUserVisibleName', '')}".upper()
+    if info.get("FilesystemType") != "msdos" or "FAT32" not in fs_text:
+        raise UsbError("The USB drive is not FAT32. Format it as FAT32 (MBR) in Disk Utility yourself; this erases everything on it.")
+    swl = p / "SWL"
+    if (p / "UpdateInfo.xml").exists() and not (swl / SWL_ID).is_dir():
+        raise UsbError("The USB stick already holds another update (UpdateInfo.xml). Use an empty USB stick; your files were not deleted.")
+    if swl.exists() and (not swl.is_dir() or any(x != SWL_ID for x in os.listdir(swl))):
+        raise UsbError("The USB drive has another SWL folder. Use an empty USB drive; your files were not touched. Stopped.")
+    if shutil.disk_usage(p).free < MIN_FREE_STICK:
+        raise UsbError("The USB drive needs at least 6.5 GB of free space.")
+    return p
+
+
+def validate_uin(raw) -> str:
+    uin = raw.strip().upper() if isinstance(raw, str) else ""
+    if not UIN_RE.fullmatch(uin):
+        raise UsbError("The UIN must be 20 characters (A–Z, 0–9).")
+    return uin
+
+
+def find_uin(stick: Path) -> str:
+    for name in os.listdir(stick):
+        m = re.match(r"instkey_([0-9A-Z]{20})", name)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def lic_name(uin: str) -> str:
+    return f"license_{uin}_{SWL_ID}.key"
+
+
+def parse_license(body: bytes) -> bytes:
+    """Server reply: JSON {"file": base64 or text, "errorMsg": ...} or a plain key file."""
+    if not body.strip():
+        raise UsbError("The license server returned an empty reply.")
+    try:
+        data = json.loads(body.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        data = None
+    if isinstance(data, dict):
+        if data.get("errorMsg"):
+            raise UsbError(f"License server error: {data['errorMsg']}. Check the UIN.")
+        f = data.get("file")
+        if not f or not isinstance(f, str):
+            raise UsbError("No license file exists for this UIN. Check the UIN.")
+        try:
+            key = base64.b64decode(f, validate=True)
+        except ValueError:
+            key = f.encode("utf-8")
+    else:
+        if body.lstrip()[:1] == b"<":
+            raise UsbError("The license server returned an error page. Try again later.")
+        key = body
+    if not key or len(key) > 1 << 20:
+        raise UsbError("The license file is invalid.")
+    return key
+
+
+def fetch_license(uin: str) -> bytes:
+    url = LICENSE_BASE + "?" + urllib.parse.urlencode({"mediaVersion": SWL_ID, "uin": uin})
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            body = r.read(2 << 20)
+    except (OSError, ValueError):
+        raise UsbError("Could not reach the license server. Check the internet connection.") from None
+    return parse_license(body)
+
+
+def write_verified(path: Path, data: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    if path.read_bytes() != data:
+        raise UsbError("The file was not written correctly. Try again.")
+
+
+def download_firmware(dst: Path):
+    if dst.is_file() and dst.stat().st_size == FW_SIZE:
+        append_log("Firmware already downloaded, skipping.")
+        return
+    part = dst.with_name(dst.name + ".yarim")
+    if part.exists() and part.stat().st_size > FW_SIZE:
+        part.unlink()
+    have = part.stat().st_size if part.exists() else 0
+    if have < FW_SIZE:
+        if shutil.disk_usage(dst.parent).free < (FW_SIZE - have) + 512 * 1024 * 1024:
+            raise UsbError("Not enough free space in the Downloads folder (about 6.3 GB needed).")
+        append_log("Downloading firmware (resumes where it left off)...")
+        proc = subprocess.Popen(
+            [CURL_BIN, "-sS", "--fail", "--location", "--retry", "3", "-C", "-", "-o", str(part), FW_URL],
+            stderr=subprocess.PIPE,
+        )
+        while proc.poll() is None:
+            set_job(status=f"Downloading firmware: {gb(part.stat().st_size if part.exists() else 0)} / {gb(FW_SIZE)} GB")
+            time.sleep(2)
+        err = proc.stderr.read().decode("utf-8", errors="replace").strip()
+        if proc.returncode != 0:
+            append_log(f"[ERROR] curl: {err}")
+            raise UsbError(f"Firmware download failed (curl code {proc.returncode}). Check the connection and try again; it resumes.")
+    if part.stat().st_size != FW_SIZE:
+        raise UsbError("The downloaded firmware size is wrong. Try again.")
+    part.replace(dst)
+
+
+def extract_firmware(fw: Path, stick: Path):
+    with tarfile.open(fw) as tar:
+        files = {}
+        for m in tar.getmembers():
+            if not m.isfile():
+                continue
+            if m.name.startswith("/") or "\\" in m.name or ".." in Path(m.name).parts:
+                raise UsbError("The firmware archive contains an unsafe path. Stopped.")
+            files[m.name] = m.size
+    append_log("Extracting firmware to the USB drive...")
+    env = dict(os.environ, COPYFILE_DISABLE="1")  # macOS: do not write ._ files
+    rc = run_stream([TAR_BIN, "-xf", str(fw), "-C", str(stick), "--no-same-owner", "--no-same-permissions"], env=env)
+    if rc != 0:
+        raise UsbError(f"Could not extract the firmware to the USB drive (tar code {rc}). Remove the USB and try again.")
+    for name, size in files.items():
+        target = stick / name
+        if not target.is_file() or target.stat().st_size != size:
+            raise UsbError(f"Extracted file size mismatch: {name}")
+
+
+CAR_STEPS = ("In the car: engine running, gear P, Start/Stop off, phone and dongle unplugged. "
+             "Plug in the USB, confirm, wait 25–45 minutes; do not switch off or unplug. "
+             "Afterwards the version must read 44.07.33.32_NAC-r0; come back here and click 'Start Setup'. "
+             "The update erases the navigation map.")
+
+
+def do_prepare_usb(raw_path, raw_uin) -> bool:
+    try:
+        set_job(status="Checking USB drive and UIN...")
+        stick = validate_stick(raw_path)
+        uin = validate_uin(raw_uin)
+        set_job(status="Requesting license from the license server...")
+        key = fetch_license(uin)
+        downloads = Path.home() / "Downloads"
+        write_verified(downloads / lic_name(uin), key)
+        append_log("License received and saved to the Downloads folder.")
+        set_job(status="Downloading firmware...")
+        fw = downloads / FW_NAME
+        download_firmware(fw)
+        set_job(status="Extracting firmware to the USB drive (a few minutes)...")
+        extract_firmware(fw, stick)
+        write_verified(stick / "license" / lic_name(uin), key)
+    except (UsbError, OSError) as exc:
+        append_log(f"[ERROR] {exc}")
+        set_job(status=str(exc))
         return False
-    set_job(status="Reboot command sent! If the screen does not restart within a minute, try again. Once it is back you can unplug the ESP32 board.")
+    set_job(status="Update USB is ready. See the car steps below.")
+    return True
+
+
+def do_license_only(raw_uin) -> bool:
+    try:
+        uin = validate_uin(raw_uin)
+        set_job(status="Requesting license from the license server...")
+        dst = Path.home() / "Desktop" / lic_name(uin)
+        write_verified(dst, fetch_license(uin))
+    except (UsbError, OSError) as exc:
+        append_log(f"[ERROR] {exc}")
+        set_job(status=str(exc))
+        return False
+    set_job(status=f"License saved to the Desktop: {dst.name}")
+    try:
+        subprocess.Popen(["open", "-R", str(dst)])
+    except OSError:
+        pass
     return True
 
 
@@ -453,7 +731,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DS 7 Crossback — Setup Wizard v2.0 (by ONEY)</title>
+<title>DS 7 Crossback — Setup Wizard v2.1 (by ONEY)</title>
 <style>
   :root{
     --bg:#F6F4EF;--card:#FFFFFF;--border:#E6E1D6;--gold:#9E7636;--gold-h:#856129;
@@ -520,6 +798,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
   .spinner{width:15px;height:15px;border:2px solid #E6E1D6;border-top-color:var(--gold);border-radius:50%;animation:sp .8s linear infinite;display:none}
   .spinner.show{display:inline-block}
   @keyframes sp{to{transform:rotate(360deg)}}
+  .fab-back{position:fixed;inset:0;background:rgba(22,27,38,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:9}
+  .fab-card{max-width:520px;width:100%;max-height:100%;overflow:auto}
+  #fabList{display:flex;flex-direction:column;gap:9px}
+  #fabList small{color:var(--gold);font-size:11.5px;margin:-4px 0 0 25px}
+  .fab-bar{display:flex;gap:8px;margin-top:18px}
   .hidden{display:none!important}
   .sec-tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gold);margin-bottom:6px}
   @media(max-width:740px){.grid2,.grid3,.mod-grid{grid-template-columns:1fr}}
@@ -533,8 +816,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <polygon points="18,9 27,18 18,27 9,18" fill="#9E7636" fill-opacity="0.24"/>
     </svg>
     <div>
-      <h1>DS 7 Crossback — Setup Wizard v2.0</h1>
-      <p>By ONEY (Türkiye 🇹🇷) · macOS Visual Tool · NAC Wave 4 (44.07 &amp; 44.06)</p>
+      <h1>DS 7 Crossback — Setup Wizard v2.1</h1>
+      <p>By ONEY (Türkiye 🇹🇷) · macOS Visual Tool · NAC Wave 4 (44.07.33.32)</p>
     </div>
   </div>
   <div class="top-actions">
@@ -559,31 +842,40 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <p class="lead">On your vehicle screen, open <strong>Settings → System Settings → System Configuration → View</strong> and check the installed firmware version.</p>
     <div class="grid2">
       <div class="box green">
-        <h3>My version is 44.07.33.32 or 44.06.44.22</h3>
-        <p>You can proceed directly to installation. On <strong>44.07.33.32_NAC-r0</strong>, both Core and Extra modules are supported; on <strong>44.06.44.22</strong>, Core modules (Fullscreen, 49 Hz, Cluster Map, Media) are installed automatically.</p>
+        <h3>My version is 44.07.33.32</h3>
+        <p>You can proceed directly to installation. On <strong>44.07.33.32_NAC-r0</strong>, all Core and Extra modules are supported.</p>
         <div class="row"><button class="btn btn-green" onclick="goStep(1)">Start Setup →</button></div>
       </div>
       <div class="box">
-        <h3>My version is older than 44 (42.x, etc.)</h3>
-        <p>42.x firmware versions are not supported. Update to <strong>44.07.33.32_NAC-r0</strong> first; use the tools below to download the firmware (file name starts with <code>MJBSU_</code>) and your license key.</p>
+        <h3>My version is older (44.06, 42.x, etc.)</h3>
+        <p>Update to <strong>44.07.33.32</strong> first; the wizard prepares the update USB.</p>
         <div class="row">
           <button class="btn btn-outline" onclick="openLocal('docs/NAC-44.07.33.32-Update-Guide.pdf')">Update Guide (PDF)</button>
-          <button class="btn btn-outline" onclick="toggleUin()">44.07.33.32 License Tool</button>
+          <button class="btn btn-outline" onclick="toggleUin()">Prepare Update USB</button>
         </div>
       </div>
     </div>
 
     <div class="box amber hidden" id="uinPanel" style="margin-top:16px">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <h3 style="margin:0;color:#7C5B26">44.07.33.32_NAC-r0 License Downloader (via UIN)</h3>
-        <a class="btn btn-ghost" style="color:var(--gold);text-decoration:none" href="https://majestic-web.mpsa.com/nas/eu/mjb00/PSA/mjbsu/MJBSU_ovip-int-firmware-version_001315031692686757.tar" target="_blank">Download 44.07.33.32_NAC-r0 Firmware ↗</a>
-      </div>
-      <p style="margin-top:6px">Extract <code>SWL</code> + <code>UpdateInfo.xml</code> to a FAT32 (MBR) USB drive, then place the downloaded <code>.key</code> file into the <code>license/</code> folder at the USB root (or try updating without a license folder while connected to a phone Wi-Fi hotspot).</p>
-      <div class="row">
-        <input type="text" id="txtUin" maxlength="20" placeholder="20-character UIN (e.g. 0D0123456789ABCDEF01)" style="width:350px" oninput="checkUin()">
-        <button class="btn btn-primary" id="btnUin" disabled onclick="downloadUin()">Download 44.07.33.32 License</button>
+      <h3 style="margin:0 0 8px;color:#7C5B26">Prepare Update USB (44.07.33.32)</h3>
+      <p style="margin-top:6px"><strong>1.</strong> Plug an empty FAT32 USB drive (16–32 GB) into the car. On the car, go to <strong>System Configuration › View</strong> and export the information to the USB. Then plug the USB into this computer.</p>
+      <p style="margin-top:6px"><strong>2.</strong> Select the USB. The UIN fills in automatically if the USB root has an <code>instkey_</code> file; otherwise type it in.</p>
+      <div class="row" style="align-items:flex-end">
+        <label style="font-size:12px">USB drive<br><select id="cmbUsb" style="min-width:260px" onchange="detectUin()"></select></label>
+        <button class="btn btn-outline" onclick="refreshUsb()">Refresh</button>
+        <label style="font-size:12px">UIN (20 characters)<br><input type="text" id="txtUin" maxlength="20" placeholder="20-character UIN" style="width:240px" oninput="checkUin()"></label>
       </div>
       <div class="msg" id="uinMsg" style="font-size:12px"></div>
+      <p style="margin-top:10px"><strong>3.</strong> Click <strong>Prepare USB</strong>. The firmware (about 6.3 GB) and the license are written to the USB; existing files on the USB are not deleted.</p>
+      <div class="row">
+        <button class="btn btn-primary" id="btnPrepUsb" disabled onclick="prepUsb()">Prepare USB</button>
+        <button class="btn btn-outline" id="btnLicOnly" disabled onclick="licOnly()">Download License Only (.key to Desktop)</button>
+      </div>
+      <div class="msg" id="usbMsg"></div>
+      <div class="box green hidden" id="usbDone" style="margin-top:12px">
+        <h3>In the car</h3>
+        <p>In the car: engine running, gear <strong>P</strong>, Start/Stop off, phone and dongle unplugged. Plug in the USB, confirm, wait <strong>25–45 minutes</strong>; do not switch off or unplug. Afterwards the version must read <strong>44.07.33.32_NAC-r0</strong>; come back here and click <strong>Start Setup</strong>. The update erases the navigation map.</p>
+      </div>
     </div>
   </section>
 
@@ -639,12 +931,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     <div class="mod-grid">
       <div class="mod-col">
-        <div class="sec-tag">Core Features (44.07 &amp; 44.06)</div>
-        <label class="chk" title="Expands CarPlay and Android Auto to true 1760×720 fullscreen on the DS 7 12-inch display without disturbing the side climate panels. (44.07 &amp; 44.06)" onmouseenter="showModHint('03')" onmouseleave="resetModHint()"><input type="checkbox" value="03" checked><span>12" Fullscreen CarPlay / AA (1760×720)<small>True DS 7 fullscreen with side climate panels intact</small></span></label>
-        <label class="chk" title="Boosts display refresh to 49 Hz, removes touch latency, enables 60 FPS Android Auto, and unlocks touch-drag panning on CarPlay maps. (44.07 &amp; 44.06)" onmouseenter="showModHint('05')" onmouseleave="resetModHint()"><input type="checkbox" value="05" checked><span>49 Hz Smooth UI &amp; Instant Touch<small>Zero-lag touch response + map drag panning</small></span></label>
-        <label class="chk" title="Projects Apple Maps / Google Maps centered at 344×344 onto the digital diamond cluster; shows turn arrows, distance, exit info, and ETA with wireless dongles. (44.07 &amp; 44.06)" onmouseenter="showModHint('06')" onmouseleave="resetModHint()"><input type="checkbox" value="06" checked><span>Diamond Cluster Map (344×344) &amp; Turn Cards<small>15 FPS + lag protection + wireless dongle turn-by-turn</small></span></label>
-        <label class="chk" title="Displays track/artist info and live-updating album art on the left cluster dial, unlocking the DS 7 5535/5535 media lock. (44.07 &amp; 44.06)" onmouseenter="showModHint('10')" onmouseleave="resetModHint()"><input type="checkbox" value="10" checked><span>Left Cluster Media &amp; Live Album Art<small>Track/artist display + 5535/5535 lock unlocked</small></span></label>
-        <label class="chk" title="Disables 5 unnecessary background telemetry/logging services to keep the system faster and cooler. (44.07 &amp; 44.06)" onmouseenter="showModHint('07')" onmouseleave="resetModHint()"><input type="checkbox" value="07" checked><span>System Debloat<small>5 unnecessary telemetry services disabled</small></span></label>
+        <div class="sec-tag">Core Features (44.07.33.32)</div>
+        <label class="chk" title="Expands CarPlay and Android Auto to true 1760×720 fullscreen on the DS 7 12-inch display without disturbing the side climate panels. (44.07.33.32)" onmouseenter="showModHint('03')" onmouseleave="resetModHint()"><input type="checkbox" value="03" checked><span>12" Fullscreen CarPlay / AA (1760×720)<small>True DS 7 fullscreen with side climate panels intact</small></span></label>
+        <label class="chk" title="Boosts display refresh to 49 Hz, removes touch latency, enables 60 FPS Android Auto, and unlocks touch-drag panning on CarPlay maps. (44.07.33.32)" onmouseenter="showModHint('05')" onmouseleave="resetModHint()"><input type="checkbox" value="05" checked><span>49 Hz Smooth UI &amp; Instant Touch<small>Zero-lag touch response + map drag panning</small></span></label>
+        <label class="chk" title="Projects Apple Maps / Google Maps centered at 344×344 onto the digital diamond cluster; shows turn arrows, distance, exit info, and ETA with wireless dongles. (44.07.33.32)" onmouseenter="showModHint('06')" onmouseleave="resetModHint()"><input type="checkbox" value="06" checked><span>Diamond Cluster Map (344×344) &amp; Turn Cards<small>15 FPS + lag protection + wireless dongle turn-by-turn</small></span></label>
+        <label class="chk" title="Displays track/artist info and live-updating album art on the left cluster dial, unlocking the DS 7 5535/5535 media lock. (44.07.33.32)" onmouseenter="showModHint('10')" onmouseleave="resetModHint()"><input type="checkbox" value="10" checked><span>Left Cluster Media &amp; Live Album Art<small>Track/artist display + 5535/5535 lock unlocked</small></span></label>
+        <label class="chk" title="Disables 5 unnecessary background telemetry/logging services to keep the system faster and cooler. (44.07.33.32)" onmouseenter="showModHint('07')" onmouseleave="resetModHint()"><input type="checkbox" value="07" checked><span>System Debloat<small>5 unnecessary telemetry services disabled</small></span></label>
       </div>
       <div class="mod-col">
         <div class="sec-tag">Extra Features (44.07.33.32) &amp; Optional</div>
@@ -695,6 +987,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
   </div>
 </footer>
 
+<div class="fab-back hidden" id="fabModal">
+  <div class="card fab-card" role="dialog" aria-modal="true" aria-labelledby="fabHead">
+    <h2 id="fabHead">Modules installed on the car</h2>
+    <p class="lead" id="fabIntro"></p>
+    <div id="fabList"></div>
+    <div class="fab-bar">
+      <button class="btn btn-outline" onclick="fabClose()">Cancel</button>
+      <span style="flex:1"></span>
+      <button class="btn btn-red-o" onclick="fabRemove(true)">Remove All</button>
+      <button class="btn btn-primary" id="fabSel" onclick="fabRemove(false)">Remove Selected</button>
+    </div>
+  </div>
+</div>
+
 <script>
 let curStep = 0;
 let lastLogLen = 0;
@@ -726,18 +1032,61 @@ function goStep(n){
   if(n===1) refreshPorts(false);
 }
 
-function toggleUin(){ document.getElementById('uinPanel').classList.toggle('hidden'); }
+function toggleUin(){
+  const p = document.getElementById('uinPanel');
+  p.classList.toggle('hidden');
+  if(!p.classList.contains('hidden')) refreshUsb();
+}
 function checkUin(){
   const v = document.getElementById('txtUin').value.trim().toUpperCase();
-  const ok = /^[0-9A-F]{20}$/.test(v);
-  document.getElementById('btnUin').disabled = !ok;
+  const ok = /^[0-9A-Z]{20}$/.test(v);
   const m = document.getElementById('uinMsg');
-  m.textContent = v.length===0 ? '' : (ok ? 'Valid 20-character UIN code.' : 'Enter a 20-character hex UIN ('+v.length+'/20).');
+  m.textContent = v.length===0 ? '' : (ok ? 'Valid 20-character UIN.' : 'The UIN must be 20 characters ('+v.length+'/20).');
   m.className = 'msg ' + (ok ? 'ok' : 'info');
+  updateUsbButtons();
 }
-function downloadUin(){
+function updateUsbButtons(){
+  const ok = /^[0-9A-Z]{20}$/.test(document.getElementById('txtUin').value.trim().toUpperCase());
+  const hasUsb = !!document.getElementById('cmbUsb').value;
+  document.getElementById('btnPrepUsb').disabled = isBusyNow || !(ok && hasUsb);
+  document.getElementById('btnLicOnly').disabled = isBusyNow || !ok;
+}
+async function refreshUsb(){
+  const sel = document.getElementById('cmbUsb');
+  const d = await api('/api/usb-list');
+  sel.innerHTML = '';
+  if(!d.volumes.length){
+    sel.innerHTML = '<option value="">No USB found</option>';
+  } else {
+    d.volumes.forEach(v=>{ const o=document.createElement('option'); o.value=v.path; o.textContent=v.name+' ('+(v.fs||'?')+')'; sel.appendChild(o); });
+    detectUin();
+  }
+  updateUsbButtons();
+}
+async function detectUin(){
+  const path = document.getElementById('cmbUsb').value;
+  const m = document.getElementById('uinMsg');
+  updateUsbButtons();
+  if(!path) return;
+  const d = await api('/api/usb-uin', {path});
+  if(d.error){ m.className='msg err'; m.textContent = d.error; return; }
+  if(d.uin){ document.getElementById('txtUin').value = d.uin; }
+  checkUin();
+}
+function usbBusyCheck(d){
+  if(!d.started){ const m=document.getElementById('usbMsg'); m.className='msg err'; m.textContent='Another operation is running. Wait for it to finish.'; }
+}
+async function prepUsb(){
+  const path = document.getElementById('cmbUsb').value;
   const uin = document.getElementById('txtUin').value.trim().toUpperCase();
-  window.open('https://majestic-web.mpsa.com/mjf00-web/rest/LicenseDownload?mediaVersion=001315031692686757&uin='+uin, '_blank');
+  if(!confirm("The firmware (about 6.3 GB will be downloaded) and the license will be written to the selected USB. Existing files on the USB are not deleted. Start?")) return;
+  document.getElementById('usbDone').classList.add('hidden');
+  toggleLog(true);
+  usbBusyCheck(await api('/api/usb-prepare', {path, uin}));
+}
+async function licOnly(){
+  const uin = document.getElementById('txtUin').value.trim().toUpperCase();
+  usbBusyCheck(await api('/api/usb-license', {uin}));
 }
 
 function toggleLog(forceOpen){
@@ -752,11 +1101,11 @@ function copyLog(){
 
 const DEFAULT_MOD_HINT = 'Hover over any module to see full details.';
 const MOD_HINTS = {
-  '03': ['12" Fullscreen CarPlay / AA', "Expands CarPlay and Android Auto to true 1760×720 fullscreen on the DS 7 12-inch display without disturbing the side climate panels. (44.07 & 44.06)"],
-  '05': ['49 Hz Smooth UI & Instant Touch', "Boosts display refresh to 49 Hz, removes touch latency, enables 60 FPS Android Auto, and unlocks touch-drag panning on CarPlay maps. (44.07 & 44.06)"],
-  '06': ['Diamond Cluster Map (344×344) & Turn Cards', "Projects Apple Maps / Google Maps centered at 344×344 onto the digital diamond cluster; shows turn arrows, distance, exit info, and ETA with wireless dongles. Decoded by the video chip on matching 44.07 units. (44.07 & 44.06)"],
-  '10': ['Left Cluster Media & Live Album Art', "Displays track/artist info and live-updating album art on the left cluster dial, unlocking the DS 7 5535/5535 media lock. (44.07 & 44.06)"],
-  '07': ['System Debloat', "Disables 5 unnecessary background telemetry/logging services to keep the system faster and cooler. (44.07 & 44.06)"],
+  '03': ['12" Fullscreen CarPlay / AA', "Expands CarPlay and Android Auto to true 1760×720 fullscreen on the DS 7 12-inch display without disturbing the side climate panels. (44.07.33.32)"],
+  '05': ['49 Hz Smooth UI & Instant Touch', "Boosts display refresh to 49 Hz, removes touch latency, enables 60 FPS Android Auto, and unlocks touch-drag panning on CarPlay maps. (44.07.33.32)"],
+  '06': ['Diamond Cluster Map (344×344) & Turn Cards', "Projects Apple Maps / Google Maps centered at 344×344 onto the digital diamond cluster; shows turn arrows, distance, exit info, and ETA with wireless dongles. Decoded by the video chip on matching 44.07 units. (44.07.33.32)"],
+  '10': ['Left Cluster Media & Live Album Art', "Displays track/artist info and live-updating album art on the left cluster dial, unlocking the DS 7 5535/5535 media lock. (44.07.33.32)"],
+  '07': ['System Debloat', "Disables 5 unnecessary background telemetry/logging services to keep the system faster and cooler. (44.07.33.32)"],
   'phonebtn': ['Physical Phone Button → CarPlay Dashboard', "Pressing the physical Phone button on the steering wheel or console opens the CarPlay Dashboard directly. (44.07.33.32)"],
   'pinch': ['CarPlay Pinch-to-Zoom (1760×720)', "Adds two-finger pinch-to-zoom on CarPlay maps, calibrated specifically for the DS 7 1760×720 display without coordinate drift. (44.07.33.32)"],
   'volume': ['DS 7 v2 Smoked-Glass & Diamond Volume Bar', "Replaces the top volume bar with a DS 7 v2 smoked-glass & diamond translucent bar featuring 140 ms animations and source labels. Does not modify stock files. (44.07.33.32)"],
@@ -852,7 +1201,7 @@ async function runInstall(){
   const mods = getMods();
   if(!mods.length){ alert('Please select at least one module.'); return; }
   const ip = document.getElementById('txtIp').value.trim();
-  if(!confirm('Install '+mods.length+' selected module(s) to the vehicle ('+ip+')?')) return;
+  if(!confirm('Install '+mods.length+' selected module(s) to the vehicle ('+ip+')? The car screen restarts by itself when installation finishes.')) return;
   toggleLog(true);
   await api('/api/install', {ip, mods});
 }
@@ -860,15 +1209,48 @@ async function runUninstallSel(){
   const mods = getMods();
   if(!mods.length){ alert('Please select at least one module to uninstall.'); return; }
   const ip = document.getElementById('txtIp').value.trim();
-  if(!confirm('Uninstall '+mods.length+' selected module(s) from the vehicle ('+ip+') and restore factory files?')) return;
+  if(!confirm('Uninstall '+mods.length+' selected module(s) from the vehicle ('+ip+') and restore factory files? The car screen restarts by itself when the removal is done.')) return;
   toggleLog(true);
   await api('/api/uninstall', {ip, mods, full:false});
 }
+let fabIp = '';
 async function runFullUninstall(){
-  const ip = document.getElementById('txtIp').value.trim();
-  if(!confirm('Remove ALL DS 7 mods and restore the vehicle ('+ip+') to 100% factory state?')) return;
+  if(isBusyNow) return;
   toggleLog(true);
-  await api('/api/uninstall', {ip, mods:[], full:true});
+  const d = await api('/api/installed', {ip: document.getElementById('txtIp').value.trim()});
+  if(!d.mods){ alert(d.error); return; }
+  fabIp = d.ip;
+  const list = document.getElementById('fabList');
+  list.innerHTML = '';
+  d.mods.forEach(c=>{
+    const name = document.querySelector('.mod-grid input[value="'+c+'"]').parentNode.querySelector('span').firstChild.textContent;
+    const l = document.createElement('label'); l.className = 'chk';
+    const x = document.createElement('input'); x.type = 'checkbox'; x.value = c; x.onchange = fabSync;
+    l.append(x, name); list.append(l);
+    if(c==='pinch'){ const w = document.createElement('small'); w.id = 'fabWhy'; w.textContent = 'Pinch-to-zoom depends on Fullscreen and Fast Touch, so it is removed with them.'; list.append(w); }
+  });
+  document.getElementById('fabIntro').textContent = d.mods.length ? 'Tick the ones you want to remove. The car screen restarts by itself when the removal is done.' : 'No installed module was found. "Remove All" can still clean up any leftovers. The car screen restarts by itself when the removal is done.';
+  document.getElementById('fabSel').classList.toggle('hidden', !d.mods.length);
+  fabSync();
+  document.getElementById('fabModal').classList.remove('hidden');
+}
+function fabSync(){
+  const q = v => document.querySelector('#fabList input[value="'+v+'"]');
+  const pinch = q('pinch');
+  if(pinch){
+    const dep = ['03','05'].some(v => q(v) && q(v).checked);
+    if(dep && !pinch.disabled){ pinch.dataset.own = pinch.checked ? '1' : ''; pinch.disabled = true; pinch.checked = true; }
+    else if(!dep && pinch.disabled){ pinch.disabled = false; pinch.checked = !!pinch.dataset.own; }
+    document.getElementById('fabWhy').classList.toggle('hidden', !dep);
+  }
+  document.getElementById('fabSel').disabled = !document.querySelector('#fabList input:checked');
+}
+function fabClose(){ document.getElementById('fabModal').classList.add('hidden'); }
+async function fabRemove(full){
+  if(full && !confirm('Remove ALL DS 7 mods and restore the vehicle ('+fabIp+') to 100% factory state? The car screen restarts by itself.')) return;
+  const mods = full ? [] : Array.from(document.querySelectorAll('#fabList input:checked')).map(x=>x.value);
+  fabClose();
+  await api('/api/uninstall', {ip: fabIp, mods, full});
 }
 async function runReboot(){
   const ip = document.getElementById('txtIp').value.trim();
@@ -881,8 +1263,12 @@ async function poll(){
   try{
     const s = await api('/api/status');
     isBusyNow = !!s.busy;
+    updateUsbButtons();
     if(s.ip && s.ip !== lastNacIp){ lastNacIp = s.ip; document.getElementById('txtIp').value = s.ip; }
     updatePortWatcher();
+    if(s.busy && (s.last_action==='usb' || s.last_action==='license')){
+      const um = document.getElementById('usbMsg'); um.className='msg info'; um.textContent = s.status;
+    }
     document.getElementById('spin').classList.toggle('show', s.busy);
     document.getElementById('lblStatus').textContent = s.status;
     if(s.seq !== lastLogLen){
@@ -905,6 +1291,11 @@ async function poll(){
         const im = document.getElementById('instMsg');
         im.className = 'msg ' + (s.last_ok ? 'ok' : 'err');
         im.textContent = s.status;
+      } else if(s.last_action==='usb' || s.last_action==='license'){
+        const um = document.getElementById('usbMsg');
+        um.className = 'msg ' + (s.last_ok ? 'ok' : 'err');
+        um.textContent = s.status;
+        document.getElementById('usbDone').classList.toggle('hidden', !(s.last_ok && s.last_action==='usb'));
       }
     }
   }catch(e){}
@@ -946,6 +1337,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(dict(JOB))
         elif self.path == "/api/ports":
             self._json({"ports": list_serial_ports()})
+        elif self.path == "/api/usb-list":
+            self._json({"volumes": list_usb_volumes()})
         else:
             self.send_error(404)
 
@@ -967,6 +1360,20 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/probe":
             found = connect_nac(data.get("ip", ""))
             self._json({"ip": found[0] if found else None})
+        elif self.path == "/api/installed":
+            with STATE_LOCK:
+                free = not JOB["busy"]
+                if free:
+                    JOB.update(busy=True, last_ok=None, last_action="installed")
+            if not free:
+                self._json({"mods": None, "error": "Another operation is running."})
+                return
+            mods, err = None, "Could not read the installed modules. Nothing was changed on the vehicle."
+            try:
+                mods, err = list_installed(data.get("ip", ""))
+            finally:
+                set_job(busy=False, status="Choose the modules to remove." if mods is not None else err)
+            self._json({"mods": mods, "error": err, "ip": JOB.get("ip", "")})
         elif self.path == "/api/flash":
             ok = start_bg("flash", lambda: do_flash_esp(data.get("port", "")))
             self._json({"started": ok})
@@ -984,6 +1391,17 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"started": ok})
         elif self.path == "/api/reboot":
             ok = start_bg("reboot", lambda: do_reboot(data.get("ip", "192.168.4.4")))
+            self._json({"started": ok})
+        elif self.path == "/api/usb-uin":
+            try:
+                self._json({"uin": find_uin(validate_mount(data.get("path")))})
+            except (UsbError, OSError) as exc:
+                self._json({"uin": "", "error": str(exc)})
+        elif self.path == "/api/usb-prepare":
+            ok = start_bg("usb", lambda: do_prepare_usb(data.get("path"), data.get("uin")))
+            self._json({"started": ok})
+        elif self.path == "/api/usb-license":
+            ok = start_bg("license", lambda: do_license_only(data.get("uin")))
             self._json({"started": ok})
         else:
             self.send_error(404)

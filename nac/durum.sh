@@ -15,8 +15,36 @@ sha_of() {
     fi
 }
 
+# --kod: installed modules, machine-readable "MOD <kaldir.sh code> <0|1>". A partial/broken install counts as 1.
+if [ "${1:-}" = "--kod" ]; then
+    say_kod() { k=$1; shift; if "$@" >/dev/null 2>&1; then echo "MOD $k 1"; else echo "MOD $k 0"; fi; }
+    # 06 is not installed if its folder only holds the library shared with 10
+    k06() {
+        [ -d "$FEAT/19-smooth-map" ] || [ -d "$R/opt/nac-unchained/ds7-tune" ] ||
+        [ -e "$R/etc/systemd/system/nacu-ds7-tune.service" ] ||
+        [ -e "$R/etc/systemd/system/nacu06-cpdecoder.service.d/nacu19.conf" ] ||
+        ls -A "$FEAT/06-aa-cluster-map" 2>/dev/null | grep -qv '^libnacu06cpturns\.so$'
+    }
+    # Patched file, or a non-stock file whose backup is still there
+    yama() {
+        s=$(sha_of "$1")
+        [ "$s" = "$3" ] || { [ -f "$R/Data/mnt-wt/ds7_ekstra_backup/${1##*/}" ] && [ "$s" != "$2" ]; }
+    }
+    ses() { [ -d "$FEAT/21-volume-popup" ] || grep -q AUDIO_0008SkinLogic "$R/proc/mounts"; }
+    say_kod 03 test -d "$FEAT/03-fullscreen"
+    say_kod 05 test -d "$FEAT/05-speed-touch"
+    say_kod 06 k06
+    say_kod 07 test -d "$FEAT/07-debloat"
+    say_kod 10 test -d "$FEAT/10-misc-stuff"
+    say_kod phonebtn yama "$R/usr/lib/ovip/Conn/libPhoneHMILib.so.1.0.0" 414cd00aae1e177f056e219dcc5126bf91e9754926c4bbaacb1c85a927c066eb 97d9ab1669c5a998755b7da526dedebc3f0ad0b3e55718bd0b4874b9e4ad9bc7
+    say_kod pinch yama "$R/usr/bin/conn_DigitalIPodOut" 69d412d314ab87daff427d3762b5f2eee8dd79769ed720070b70b877e6a65b85 54499bec7e5f0a2aea81bb330811faeff3a2adf30a777a87899bd39c775eb9d5
+    say_kod volume ses
+    say_kod aa test -d "$FEAT/01-aa-autostart"
+    exit 0
+fi
+
 echo "================================================================"
-echo "  DS 7 CROSSBACK (NAC Wave 4) — SAGLIK & DURUM RAPORU (v2.0)"
+echo "  DS 7 CROSSBACK (NAC Wave 4) — SAGLIK & DURUM RAPORU (v2.1)"
 echo "================================================================"
 echo "Tarih / Calisma : $(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || true) | $(uptime 2>/dev/null || true)"
 

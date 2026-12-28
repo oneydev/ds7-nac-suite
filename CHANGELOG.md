@@ -2,6 +2,22 @@
 
 All notable changes to the **DS 7 Crossback — NAC Wave 4 Enhancement Suite (by ONEY)** are documented here.
 
+## [2.1] — Unreleased
+
+### Added
+- **Update USB step in wizard Step 1 (Windows and macOS).** Cars on 44.06, 42.x or any version other than 44.07.33.32 are first updated to `44.07.33.32_NAC-r0`. The wizard checks the chosen USB drive (external, FAT32, enough free space), fills the UIN from the `instkey_` file, downloads and checks the firmware, extracts it to the USB root and writes the license into `license/`. **Only Download License** saves the `.key` to the Desktop.
+
+### Fixed
+- **Android Auto no longer runs under the slanted DS 7 screen frame.** Until now only CarPlay was narrowed to `1760×720 @ x=80`; Android Auto still used all 1920 px, so icons and buttons at both sides were cut off. It now uses the same area (`widthMargin=160` plus one more instruction in `conn_AndroidAutoProjection.out`). Installing over an older version applies it; a `cfg` you edited yourself is kept. Checked on copies of files from a real unit, not yet on a car.
+
+### Changed
+- **The NAC restarts by itself after a successful install.** The installer (wizard and shell script) sends the reboot after the post-install backup, then checks that the unit's SSH port really went down. If it did not restart, the message asks you to hold the car's phone button for 10 seconds. The wizard no longer freezes if the connection hangs while the unit shuts down.
+- The wizard's **Reboot** button now checks the restart the same way, instead of reporting "sent" without verification.
+- The install confirmation dialog says the car screen restarts by itself.
+- **Factory Reset now asks what to remove.** It reads the installed modules (`durum.sh --kod`, read-only) and offers **Remove Selected** or **Remove All**.
+- The guides now explain how to turn on the cluster view with music on the left and the map on the right (the car's own **Personal** view).
+- After a successful removal (Factory Reset or **Uninstall Selected**) the NAC restarts by itself; the "reboot now?" question is gone. A failed removal never reboots.
+
 ## [2.0.7] — 2026-12-28
 
 ### Fixed (on the vehicle)

@@ -3,7 +3,7 @@
 #     sh /opt/nac-unchained/features/03-fullscreen/feature-apply.sh
 # and reboot the NAC.
 CONFIG_VERSION=3
-# /home/root/cfg: Android Auto 1080p frame, the phone draws 1920x720 in it
+# /home/root/cfg: Android Auto 1080p frame, the phone draws 1760x720 in the middle of it (DS7: the slanted frame hides the edges)
 AA_CFG=1
 # conn_AndroidAutoProjection.out: 1080p crop rectangle (stock code uses 800x480)
 PATCH_AAP=1

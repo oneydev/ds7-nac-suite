@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================================
-# DS 7 Crossback (NAC Wave 4 / 44.07.33.32_NAC-r0) — Birlesik Kurulum Motoru v2.0
+# DS 7 Crossback (NAC Wave 4 / 44.07.33.32_NAC-r0) — Birlesik Kurulum Motoru v2.1
 #
 # Arac (NAC) uzerinde root olarak calistirin:
 #   sh kur.sh [--phone=iphone|android|both] [--no-volume]
@@ -27,7 +27,7 @@ ONLY_LIST=""
 ONLY=0
 SMOOTH=1
 
-# Varsayilan v2.0 DS 7 "Soft" profil
+# Varsayilan v2.1 DS 7 "Soft" profil
 MOD_03=1        # 12" 1760x720 Tam Ekran
 MOD_05=1        # 49 Hz + Hizli Dokunmatik + Harita Surukleme
 MOD_06=1        # Elmas Kadran Haritasi (344x344) + Donus Karti

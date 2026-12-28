@@ -1,6 +1,6 @@
 #!/bin/sh
 # ============================================================================
-# DS 7 Crossback (NAC Wave 4 / 44.07.33.32_NAC-r0) — Birlesik Kaldirma Motoru v2.0
+# DS 7 Crossback (NAC Wave 4 / 44.07.33.32_NAC-r0) — Birlesik Kaldirma Motoru v2.1
 # Secili modulleri veya tum paketi %100 fabrika haline dondurur.
 # Kullanim:
 #   sh kaldir.sh [--only=03,05,06,smooth,07,10,phonebtn,pinch,volume,standby,aa] [--no-reboot]

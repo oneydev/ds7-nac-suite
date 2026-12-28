@@ -4,7 +4,7 @@
 [![Made in Türkiye](https://img.shields.io/badge/Made%20in-T%C3%BCrkiye%20%F0%9F%87%B9%F0%9F%87%B7-E30A17?style=flat-square)](https://github.com/oneydev/ds7-nac-suite)
 [![Vehicle](https://img.shields.io/badge/Vehicle-DS%207%20Crossback%20(2018%2B)-161B26?style=flat-square)](https://github.com/oneydev/ds7-nac-suite)
 [![Head Unit](https://img.shields.io/badge/Head%20Unit-Continental%20NAC%20Wave%204-161B26?style=flat-square)](#firmware-compatibility)
-[![Firmware](https://img.shields.io/badge/Firmware-44.07.33.32%20%7C%2044.06.44.22-15803D?style=flat-square)](#firmware-compatibility)
+[![Firmware](https://img.shields.io/badge/Firmware-44.07.33.32-15803D?style=flat-square)](#firmware-compatibility)
 [![Platforms](https://img.shields.io/badge/Wizard-Windows%20%26%20macOS-2563EB?style=flat-square)](#quick-start)
 [![License](https://img.shields.io/badge/License-MIT-6B7280?style=flat-square)](LICENSE)
 
@@ -24,11 +24,21 @@ A clean, vehicle-verified, reversible enhancement suite for **2018+ DS 7 Crossba
 
 ![DS 7 volume bar over fullscreen CarPlay](docs/photos/volume-bar-real-car.jpg)
 
+**Android Auto on another DS 7 Crossback (installed with a version before v2.1)**
+
+| Fullscreen map | Map + music |
+| :---: | :---: |
+| ![Android Auto fullscreen map](docs/photos/android-auto-fullscreen-map.jpg) | ![Android Auto map and music](docs/photos/android-auto-map-music.jpg) |
+
+![Android Auto map on the cluster](docs/photos/android-auto-cluster-map.jpg)
+
+*These photos were taken before v2.1. The icons cut off at the left and right edges are what the v2.1 Android Auto fix addresses; that fix has not been tried on a car yet. Place names and mileage are blurred.*
+
 ---
 
 ## Key Features
 
-### Core Features (`44.07.33.32_NAC-r0` & `44.06.44.22` / `44.x`)
+### Core Features (`44.07.33.32_NAC-r0`)
 | Module | Description |
 |---|---|
 | **True 12" Fullscreen CarPlay & Android Auto (`03`)** | Expands CarPlay & Android Auto to native DS 7 **`1760×720 @ x=80`** without overlapping the side HVAC touch panels. |
@@ -59,8 +69,7 @@ Check your current NAC version in the car: **Settings → System Settings → Sy
 | NAC Firmware Version | Status | What Gets Installed |
 |---|---|---|
 | **`44.07.33.32_NAC-r0`** | **Fully Supported** | All **Core + Extra** features (full suite) |
-| **`44.06.44.22`** | **Supported (Core)** | All **Core** features automatically (`kur.sh` safely skips 44.07-only binaries) |
-| **`42.x` and older** | **Not Supported** | Upgrade to **`44.07.33.32_NAC-r0`** first *(use the file whose name starts with `MJBSU_`)* — built-in UIN license downloader included in Step 1 of both wizards |
+| **`44.06.44.22`, `42.x` and older** | **Update first** | Update to **`44.07.33.32_NAC-r0`** using **Prepare Update USB** in Step 1 of either wizard (firmware + license on a FAT32 USB) |
 
 ---
 
@@ -68,7 +77,7 @@ Check your current NAC version in the car: **Settings → System Settings → Sy
 
 Both wizards share the exact same 4-step workflow and smart hardware automation:
 
-1. **Firmware Check & UIN License Tool:** Verifies compatibility and provides direct `44.07.33.32_NAC-r0` firmware + UIN `.key` license download for older `42.x` units.
+1. **Firmware Check & Update USB:** Verifies compatibility and prepares a `44.07.33.32_NAC-r0` update USB (firmware + UIN `.key` license) for units on other versions.
 2. **Automatic ESP32-S3 Flasher:** Continuously scans USB ports every 1.5s, filters out Bluetooth COM ports, prioritizes Espressif (`VID_303A`) / CP210x / CH340 / CH9102 / FTDI chips, and flashes `open-my-nac` in one click.
 3. **Automatic NAC IP Discovery:** Parallel TCP port 22 (`SSH-` banner) scanner checks `192.168.4.2–15` in ~1 second (excluding your computer's own IP) and auto-fills the vehicle's IP.
 4. **Selective Install, Health Check & Full Backup:**
@@ -77,7 +86,7 @@ Both wizards share the exact same 4-step workflow and smart hardware automation:
    * **Backup Multimedia:** 100% read-only full system/QML/`/etc` backup saved to your Desktop as `DS7-Backup-….tar.gz` (never collects contacts, GPS history, passwords or keys). **Taken automatically before and after every installation**; without the first backup, installation does not start.
    * **Selective Uninstall / 100% Factory Restore:** Revert individual modules or restore the entire head unit to factory state.
 
-| Step 1 — Firmware Check & 44.07.33.32 UIN License Tool | Step 2 — Prepare the ESP32-S3 Board |
+| Step 1 — Firmware Check & Update USB | Step 2 — Prepare the ESP32-S3 Board |
 | :---: | :---: |
 | ![Setup Wizard Step 1](docs/photos/wizard-step1.png) | ![Setup Wizard Step 2](docs/photos/wizard-step2.png) |
 | **Step 3 — Find the Vehicle & Verify SSH Login** | **Step 4 — Selective Install, Finished with Both Backups Saved** |
