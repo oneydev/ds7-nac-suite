@@ -21,7 +21,7 @@ OPT="$R/opt/nac-unchained"
 FEAT="$OPT/features"
 SYSD="$R/etc/systemd/system"
 
-PHONE_MODE="iphone"
+PHONE_MODE="both"
 ASK_REBOOT=1
 ONLY_LIST=""
 ONLY=0
@@ -37,7 +37,7 @@ MOD_10=1        # Kadran Medya & Album Kapagi
 MOD_PHONEBTN=1  # Fiziksel Telefon Tusu -> CarPlay Ana Ekran
 MOD_PINCH=1     # CarPlay Pinch-to-Zoom (DS 7 1760x720 portu)
 MOD_VOLUME=1    # DS 7 v2 Ultra Ince Fume Cam & Elmas Ses Cubugu
-MOD_AA=0        # Android Auto Otomatik Baslatma (telefon=android/both ise acilir)
+MOD_AA=1        # Android Auto Otomatik Baslatma (varsayilan acik)
 
 for a in "$@"; do
     case "$a" in

@@ -2,13 +2,15 @@
 Description=DS7 NAC: kadran haritasi kalici ayarlari
 ConditionPathExists=!/run/prohibit_service_start
 DefaultDependencies=no
-After=nac-unchained.service
+After=nacu06-early.service
+Before=oip-pi-dipo.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
+KillMode=process
 ExecStart=/bin/sh /opt/nac-unchained/ds7-tune/tune.sh
-TimeoutStartSec=200
+TimeoutStartSec=120
 
 [Install]
 WantedBy=basic.target
